@@ -6,12 +6,21 @@ function logsumexp(values::Array{Float64})
     return log(sum_exp) + max_val
 end
 
-function calculate_inv(eigen_values, eigen_vector)
-    return Symmetric(eigen_vector * Diagonal(1.0 ./ eigen_values) * eigen_vector')
-end
-
-function matrix_sqrt(eigen_values, eigen_vector)
-    return eigen_vector * Diagonal(1.0 ./ sqrt.(eigen_values)) * eigen_vector'
+function LogNormal_adjusted(mean::Float64, variance::Float64)::LogNormal
+    # 入力の検証
+    if mean <= 0.0
+        throw(ArgumentError("平均は正の値でなければなりません。"))
+    end
+    if variance <= 0.0
+        throw(ArgumentError("分散は正の値でなければなりません。"))
+    end
+    
+    # パラメータの計算
+    sigma2 = log(1 + variance / mean^2)
+    mu = log(mean) - 0.5 * sigma2
+    
+    # 対数正規分布の作成
+    return LogNormal(mu, sqrt(sigma2))
 end
 
 function create_D(N, a)

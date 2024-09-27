@@ -69,7 +69,7 @@ function lp_theta(sampler::SpatialDeltaPostSampler, theta, alpha, rhoT, delta, t
     lp_theta += sum(logpdf.(
         Normal.(
             gamma .* delta .* (alpha[1, :] - b * ones(sampler.K)),
-            gamma .* sqrt.(1 - delta.^2)
+            gamma .* sqrt.(1 .- delta.^2)
         ),
         tilde_theta
     ))
@@ -79,7 +79,7 @@ function lp_theta(sampler::SpatialDeltaPostSampler, theta, alpha, rhoT, delta, t
         lp_theta += sum(logpdf.(
             Normal.(
                 gamma .* delta .* (alpha[1, :] - b * ones(sampler.K)),
-                gamma .* sqrt.(1 - delta.^2)
+                gamma .* sqrt.(1 .- delta.^2)
             ),
             tilde_theta
         ))
@@ -127,11 +127,11 @@ function alpha_sampler!(alpha, sampler::SpatialDeltaPostSampler, theta, rhoT, de
 
     tilde_theta = inv_Omega_s * theta[1, :]
     conditional_mu_alpha = delta ./ gamma .* tilde_theta .+ b * delta.^2
-    alpha[1, :] = conditional_mu_alpha + rand.(Truncated.(Normal.(0, sqrt(1-delta.^2)), -conditional_mu_alpha, Inf))
+    alpha[1, :] = conditional_mu_alpha + rand.(Truncated.(Normal.(0, sqrt.(1 .- delta.^2)), -conditional_mu_alpha, Inf))
     for t in 2:sampler.T
         tilde_theta = inv_Omega_s * (theta[t, :] - rhoT * theta[t-1, :])
         conditional_mu_alpha = delta ./ gamma .* tilde_theta .+ b * delta.^2
-        alpha[t, :] = conditional_mu_alpha + rand.(Truncated.(Normal.(0, sqrt(1-delta.^2)), -conditional_mu_alpha, Inf))
+        alpha[t, :] = conditional_mu_alpha + rand.(Truncated.(Normal.(0, sqrt.(1 .- delta.^2)), -conditional_mu_alpha, Inf))
     end
 end
 
@@ -154,17 +154,17 @@ function rhoT_sampler(sampler::SpatialDeltaPostSampler, theta, alpha, delta, tau
     b = sqrt(2 / pi)
     gamma = 1 ./ sqrt.(1 .- b^2 * delta.^2)
     Delta = Diagonal(delta)
-    Gamma = Diagonal(1 ./ sqrt.(1 .- b^2 * delta.^2))
+    Gamma = Diagonal(gamma)
     Omega_s = sqrt(tau2) * sampler.eigen_vector * Diagonal(1.0 ./ sqrt.(rhoS * sampler.eigen_values_raw .+ (1-rhoS))) * sampler.eigen_vector'
     inv_Omega_s = (1 / sqrt(tau2)) * sampler.eigen_vector * Diagonal(sqrt.(rhoS * sampler.eigen_values_raw .+ (1-rhoS))) * sampler.eigen_vector'
 
     prec_rhoT = 0
     mu_rhoT = 0
     for t in 2:sampler.T
-        mu_theta = Omega_s * Gamma * Delta * (alpha[1, :] - b * ones(sampler.K))
-        theta_scaled = Diagonal(gamma .* sqrt.(1 .- delta.^2)) \ inv_Omega_s * theta[t-1, :]
+        mu_theta = Omega_s * Gamma * Delta * (alpha[1, :] .- b)
+        theta_scaled = Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * inv_Omega_s * theta[t-1, :]
         prec_rhoT += theta_scaled' * theta_scaled
-        mu_rhoT += (theta[t, :] - mu_theta)' * inv_Omega_s * (Diagonal(gamma .* sqrt.(1 .- delta.^2)) \ theta_scaled)
+        mu_rhoT += (theta[t, :] - mu_theta)' * inv_Omega_s * Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * theta_scaled
     end
     var_rhoT = 1 / prec_rhoT
     mu_rhoT /= prec_rhoT
