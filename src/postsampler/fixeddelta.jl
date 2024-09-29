@@ -168,17 +168,17 @@ function rhoT_sampler(sampler::FixedDeltaPostSampler, theta, alpha, delta, tau2,
     return rand(Truncated(Normal(mu_rhoT, sqrt(var_rhoT)), 0, 1))
 end
 
-function delta_sampler(sampler::FixedDeltaPostSampler, theta, alpha, rhoT, delta, tau2, rhoS, a_delta, b_delta, delta_prop_scale, lp_old::Union{Float64, Nothing}=nothing)
-    dst_curr = Beta(delta_prop_scale * (0.5 * delta + 0.5) + 1e-4, delta_prop_scale * (0.5 - 0.5 * delta) + 1e-4)
-    delta_prop = 2 * rand(dst_curr) - 1
-    dst_prop = Beta(delta_prop_scale * (0.5 * delta_prop + 0.5) + 1e-4, delta_prop_scale * (0.5 - 0.5 * delta_prop) + 1e-4)
-    dst_prior = Beta(a_delta, b_delta)
+function delta_sampler(sampler::FixedDeltaPostSampler, theta, alpha, rhoT, delta, tau2, rhoS, mu_delta, nu2_delta, delta_prop_scale, lp_old::Union{Float64, Nothing}=nothing)
+    lambda_curr = delta / sqrt(1-delta^2)
+    lambda_prop = lambda_curr + sqrt(delta_prop_scale) * randn()
+    delta_prop = lambda_prop / sqrt(1 + lambda_prop^2)
+
+    dst_prior = Normal(mu_delta, sqrt(nu2_delta))
 
     lp_new = lp_theta(sampler, theta, alpha, rhoT, delta_prop, tau2, rhoS)
     lp_old = isnothing(lp_old) ? lp_theta(sampler, theta, alpha, rhoT, delta, tau2, rhoS) : lp_old
     log_accept_ratio = lp_new - lp_old
-    log_accept_ratio += logpdf(dst_prior, 0.5 * delta_prop + 0.5) - logpdf(dst_prior, 0.5 * delta + 0.5)
-    log_accept_ratio -= logpdf(dst_curr, 0.5 * delta_prop + 0.5) - logpdf(dst_prop, 0.5 * delta + 0.5)
+    log_accept_ratio += logpdf(dst_prior, lambda_prop) - logpdf(dst_prior, lambda_curr)
     threshold = log(rand())
     return log_accept_ratio > threshold ? (delta_prop, lp_new) : (delta, lp_old)
 end
@@ -211,44 +211,27 @@ function rhoS_sampler(sampler::FixedDeltaPostSampler, theta, alpha, rhoT, delta,
     return log_accept_ratio > threshold ? (rhoS_prop, lp_new) : (rhoS, lp_old)
 end
 
-function a_delta_sampler(sampler::FixedDeltaPostSampler, delta, a_delta, b_delta, a_delta_prop_scale)
-    dst_curr = LogNormal_adjusted(a_delta, a_delta_prop_scale)
-    a_delta_prop = rand(dst_curr)
-    dst_prop = LogNormal_adjusted(a_delta_prop, a_delta_prop_scale)
-    dst_prior = InverseGamma(1, 0.01)
-
-    lp_new = sum(logpdf.(Beta(a_delta_prop, b_delta), 0.5 * delta .+ 0.5))
-    lp_old = sum(logpdf.(Beta(a_delta, b_delta), 0.5 * delta .+ 0.5))
-    log_accept_ratio = lp_new - lp_old
-    log_accept_ratio += logpdf(dst_prior, a_delta_prop) - logpdf(dst_prior, a_delta)
-    log_accept_ratio -= logpdf(dst_curr, a_delta_prop) - logpdf(dst_prop, a_delta)
-    threshold = log(rand())
-    return log_accept_ratio > threshold ? a_delta_prop : a_delta
+function mu_and_nu2_delta_sampler(sampler::FixedDeltaPostSampler, delta)
+    kappa0 = 0.01
+    lambda = delta / sqrt(1 - delta^2)
+    a_n = 1 + 0.5
+    b_n = 0.01 + 0.5 * kappa0 / (1+kappa0) * lambda^2
+    nu2_delta = rand(InverseGamma(a_n, b_n))
+    mu_delta = rand(Normal(1 / (1+kappa0) * lambda, sqrt(nu2_delta / (1+kappa0))))
+    return mu_delta, nu2_delta
 end
 
-function b_delta_sampler(sampler::FixedDeltaPostSampler, delta, a_delta, b_delta, b_delta_prop_scale)
-    dst_curr = LogNormal_adjusted(b_delta, b_delta_prop_scale)
-    b_delta_prop = rand(dst_curr)
-    dst_prop = LogNormal_adjusted(b_delta_prop, b_delta_prop_scale)
-    dst_prior = InverseGamma(1, 0.01)
-
-    lp_new = sum(logpdf.(Beta(a_delta, b_delta_prop), 0.5 * delta + 0.5))
-    lp_old = sum(logpdf.(Beta(a_delta, b_delta), 0.5 * delta + 0.5))
-    log_accept_ratio = lp_new - lp_old
-    log_accept_ratio += logpdf(dst_prior, b_delta_prop) - logpdf(dst_prior, b_delta)
-    log_accept_ratio -= logpdf(dst_curr, b_delta_prop) - logpdf(dst_prop, b_delta)
-    threshold = log(rand())
-    return log_accept_ratio > threshold ? b_delta_prop : b_delta
-end
-
-function log_posterior(sampler::FixedDeltaPostSampler, theta, alpha, beta, sigma2, rhoT, delta, tau2, rhoS, lp_old::Union{Float64, Nothing}=nothing)
+function log_posterior(sampler::FixedDeltaPostSampler, theta, alpha, beta, sigma2, rhoT, delta, tau2, rhoS, mu_delta, nu2_delta, lp_old::Union{Float64, Nothing}=nothing)
     theta_flatten = theta'[:]
     lp = isnothing(lp_old) ? lp_theta(sampler, theta, alpha, rhoT, delta, tau2, rhoS) : lp_old
     lp += sum(logpdf.(Normal.(zeros(sampler.T*sampler.K), 1), alpha[:]))
     lp += sum(logpdf.(Normal.(sampler.feature_reshaped * beta + theta_flatten, sqrt(sigma2)), sampler.y_flatten))
     lp += sum(logpdf.(Normal(0.0, sqrt(sampler.nu2_beta)), beta))
     lp += logpdf(InverseGamma(sampler.a_sigma2, sampler.b_sigma2), sigma2)
+    lp += logpdf(Normal(mu_delta, sqrt(nu2_delta)), delta / sqrt(1-delta^2))
     lp += logpdf(InverseGamma(sampler.a_tau2, sampler.b_tau2), tau2)
+    lp += logpdf(Normal(0, sqrt(nu2_delta/0.01)), mu_delta)
+    lp += logpdf(InverseGamma(1, 0.01), nu2_delta)
     return lp
 end
 
@@ -260,8 +243,6 @@ function sampling(
     delta_prop_scale::Float64=0.1,
     tau2_prop_scale::Float64=0.1,
     rhoS_prop_scale::Float64=0.1,
-    a_delta_prop_scale::Float64=0.1,
-    b_delta_prop_scale::Float64=0.1,
     theta_init::Union{Matrix{Float64}, Nothing}=nothing,
     alpha_init::Union{Matrix{Float64}, Nothing}=nothing,
     beta_init::Union{Vector{Float64}, Nothing}=nothing,
@@ -270,10 +251,9 @@ function sampling(
     delta_init::Union{Float64, Nothing}=nothing,
     tau2_init::Union{Float64, Nothing}=nothing,
     rhoS_init::Union{Float64, Nothing}=nothing,
-    a_delta_init::Union{Float64, Nothing}=nothing,
-    b_delta_init::Union{Float64, Nothing}=nothing
+    mu_delta_init::Union{Float64, Nothing}=nothing,
+    nu2_delta_init::Union{Float64, Nothing}=nothing
 )
-    delta_prop_scale = (1 - delta_prop_scale^2) / delta_prop_scale^2
     rhoS_prop_scale = (1 - rhoS_prop_scale^2) / rhoS_prop_scale^2
     
     theta = isnothing(theta_init) ? zeros(sampler.T, sampler.K) : theta_init
@@ -284,8 +264,8 @@ function sampling(
     delta = isnothing(delta_init) ? 0.0 : delta_init
     tau2 = isnothing(tau2_init) ? 1.0 : tau2_init
     rhoS = isnothing(rhoS_init) ? 0.5 : rhoS_init
-    a_delta = isnothing(a_delta_init) ? 1.0 : a_delta_init
-    b_delta = isnothing(b_delta_init) ? 1.0 : b_delta_init
+    mu_delta = isnothing(mu_delta_init) ? 0.0 : mu_delta_init
+    nu2_delta = isnothing(nu2_delta_init) ? 1.0 : nu2_delta_init
     lp = -Inf
 
     alpha_samples = zeros(Float64, (num_sample, sampler.T, sampler.K))
@@ -296,8 +276,8 @@ function sampling(
     delta_samples = zeros(Float64, num_sample)
     tau2_samples = zeros(Float64, num_sample)
     rhoS_samples = zeros(Float64, num_sample)
-    a_delta_samples = zeros(Float64, num_sample)
-    b_delta_samples = zeros(Float64, num_sample)
+    mu_delta_samples = zeros(Float64, num_sample)
+    nu2_delta_samples = zeros(Float64, num_sample)
     lp_list = zeros(Float64, num_sample)
 
     @showprogress for i in 1:(burn_in + num_sample)
@@ -307,11 +287,10 @@ function sampling(
             beta = beta_sampler(sampler, theta, sigma2)
             sigma2 = sigma2_sampler(sampler, theta, beta)
             rhoT = rhoT_sampler(sampler, theta, alpha, delta, tau2, rhoS)
-            delta, lp = delta_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, a_delta, b_delta, delta_prop_scale)
+            delta, lp = delta_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, mu_delta, nu2_delta, delta_prop_scale)
             tau2, lp = tau2_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, tau2_prop_scale, lp)
             rhoS, lp = rhoS_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, rhoS_prop_scale, lp)
-            a_delta = a_delta_sampler(sampler, delta, a_delta, b_delta, a_delta_prop_scale)
-            b_delta = b_delta_sampler(sampler, delta, a_delta, b_delta, b_delta_prop_scale)
+            mu_delta, nu2_delta = mu_and_nu2_delta_sampler(sampler, delta)
         end
 
         if i > burn_in
@@ -323,9 +302,9 @@ function sampling(
             delta_samples[i-burn_in] = delta
             tau2_samples[i-burn_in] = tau2
             rhoS_samples[i-burn_in] = rhoS
-            a_delta_samples[i-burn_in] = a_delta
-            b_delta_samples[i-burn_in] = b_delta
-            lp_list[i-burn_in] = log_posterior(sampler, theta, alpha, beta, sigma2, rhoT, delta, tau2, rhoS, lp)
+            mu_delta_samples[i-burn_in] = mu_delta
+            nu2_delta_samples[i-burn_in] = nu2_delta
+            lp_list[i-burn_in] = log_posterior(sampler, theta, alpha, beta, sigma2, rhoT, delta, tau2, rhoS, mu_delta, nu2_delta, lp)
         end
     end
 
@@ -338,8 +317,8 @@ function sampling(
         "delta" => delta_samples,
         "tau2" => tau2_samples,
         "rhoS" => rhoS_samples,
-        "a_delta" => a_delta_samples,
-        "b_delta" => b_delta_samples,
+        "mu_delta" => mu_delta_samples,
+        "nu2_delta" => nu2_delta_samples,
         "lp" => lp_list
     )
 end
