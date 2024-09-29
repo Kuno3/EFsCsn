@@ -78,7 +78,7 @@ function lp_theta(sampler::SpatialDeltaPostSampler, theta, alpha, rhoT, delta, t
         tilde_theta = inv_Omega_s * (theta[t, :] - rhoT * theta[t-1, :])
         lp_theta += sum(logpdf.(
             Normal.(
-                gamma .* delta .* (alpha[1, :] - b * ones(sampler.K)),
+                gamma .* delta .* (alpha[t, :] - b * ones(sampler.K)),
                 gamma .* sqrt.(1 .- delta.^2)
             ),
             tilde_theta
@@ -161,7 +161,7 @@ function rhoT_sampler(sampler::SpatialDeltaPostSampler, theta, alpha, delta, tau
     prec_rhoT = 0
     mu_rhoT = 0
     for t in 2:sampler.T
-        mu_theta = Omega_s * Gamma * Delta * (alpha[1, :] .- b)
+        mu_theta = Omega_s * Gamma * Delta * (alpha[t, :] .- b)
         theta_scaled = Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * inv_Omega_s * theta[t-1, :]
         prec_rhoT += theta_scaled' * theta_scaled
         mu_rhoT += (theta[t, :] - mu_theta)' * inv_Omega_s * Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * theta_scaled
@@ -214,16 +214,16 @@ function delta_sampler!(delta, sampler::SpatialDeltaPostSampler, theta, alpha, r
 end
 
 function tau2_sampler(sampler::SpatialDeltaPostSampler, theta, alpha, rhoT, delta, tau2, rhoS, tau2_prop_scale, lp_old::Union{Float64, Nothing}=nothing)
-    dst_curr = Normal(log(tau2), sqrt(tau2_prop_scale))
-    tau2_prop = exp(rand(dst_curr))
-    dst_prop = Normal(log(tau2_prop), sqrt(tau2_prop_scale))
+    dst_curr = LogNormal_adjusted(tau2, tau2_prop_scale)
+    tau2_prop = rand(dst_curr)
+    dst_prop = LogNormal_adjusted(tau2_prop, tau2_prop_scale)
     dst_prior = InverseGamma(sampler.a_tau2, sampler.b_tau2)
 
     lp_new = lp_theta(sampler, theta, alpha, rhoT, delta, tau2_prop, rhoS)
     lp_old = isnothing(lp_old) ? lp_theta(sampler, theta, alpha, rhoT, delta, tau2, rhoS) : lp_old
     log_accept_ratio = lp_new - lp_old
     log_accept_ratio += logpdf(dst_prior, tau2_prop) - logpdf(dst_prior, tau2)
-    log_accept_ratio -= logpdf(dst_curr, log(tau2_prop)) - logpdf(dst_prop, log(tau2))
+    log_accept_ratio -= logpdf(dst_curr, tau2_prop) - logpdf(dst_prop, tau2)
     threshold = log(rand())
     return log_accept_ratio > threshold ? (tau2_prop, lp_new) : (tau2, lp_old)
 end
@@ -242,31 +242,31 @@ function rhoS_sampler(sampler::SpatialDeltaPostSampler, theta, alpha, rhoT, delt
 end
 
 function a_delta_sampler(sampler::SpatialDeltaPostSampler, delta, a_delta, b_delta, a_delta_prop_scale)
-    dst_curr = Normal(log(a_delta), sqrt(a_delta_prop_scale))
-    a_delta_prop = exp(rand(dst_curr))
-    dst_prop = Normal(log(a_delta_prop), sqrt(a_delta_prop_scale))
+    dst_curr = LogNormal_adjusted(a_delta, a_delta_prop_scale)
+    a_delta_prop = rand(dst_curr)
+    dst_prop = LogNormal_adjusted(a_delta_prop, a_delta_prop_scale)
     dst_prior = InverseGamma(1, 0.01)
 
     lp_new = sum(logpdf.(Beta(a_delta_prop, b_delta), 0.5 * delta .+ 0.5))
     lp_old = sum(logpdf.(Beta(a_delta, b_delta), 0.5 * delta .+ 0.5))
     log_accept_ratio = lp_new - lp_old
     log_accept_ratio += logpdf(dst_prior, a_delta_prop) - logpdf(dst_prior, a_delta)
-    log_accept_ratio -= logpdf(dst_curr, log(a_delta_prop)) - logpdf(dst_prop, log(a_delta))
+    log_accept_ratio -= logpdf(dst_curr, a_delta_prop) - logpdf(dst_prop, a_delta)
     threshold = log(rand())
     return log_accept_ratio > threshold ? a_delta_prop : a_delta
 end
 
 function b_delta_sampler(sampler::SpatialDeltaPostSampler, delta, a_delta, b_delta, b_delta_prop_scale)
-    dst_curr = Normal(log(b_delta), sqrt(b_delta_prop_scale))
-    b_delta_prop = exp(rand(dst_curr))
-    dst_prop = Normal(log(b_delta_prop), sqrt(b_delta_prop_scale))
+    dst_curr = LogNormal_adjusted(b_delta, b_delta_prop_scale)
+    b_delta_prop = rand(dst_curr)
+    dst_prop = LogNormal_adjusted(b_delta_prop, b_delta_prop_scale)
     dst_prior = InverseGamma(1, 0.01)
 
     lp_new = sum(logpdf.(Beta(a_delta, b_delta_prop), 0.5 * delta .+ 0.5))
     lp_old = sum(logpdf.(Beta(a_delta, b_delta), 0.5 * delta .+ 0.5))
     log_accept_ratio = lp_new - lp_old
     log_accept_ratio += logpdf(dst_prior, b_delta_prop) - logpdf(dst_prior, b_delta)
-    log_accept_ratio -= logpdf(dst_curr, log(b_delta_prop)) - logpdf(dst_prop, log(b_delta))
+    log_accept_ratio -= logpdf(dst_curr, b_delta_prop) - logpdf(dst_prop, b_delta)
     threshold = log(rand())
     return log_accept_ratio > threshold ? b_delta_prop : b_delta
 end
