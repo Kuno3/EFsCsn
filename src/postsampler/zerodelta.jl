@@ -182,12 +182,12 @@ function sampling(
     burn_in=0,
     thinning=1,
     rhoS_prop_scale=0.1,
-    theta_init=nothing,
-    beta_init=nothing,
-    sigma2_init=nothing,
-    rhoT_init=nothing,
-    tau2_init=nothing,
-    rhoS_init=nothing
+    theta_init::Union{Matrix{Float64}, Nothing}=nothing,
+    beta_init::Union{Vector{Float64}, Nothing}=nothing,
+    sigma2_init::Union{Float64, Nothing}=nothing,
+    rhoT_init::Union{Float64, Nothing}=nothing,
+    tau2_init::Union{Float64, Nothing}=nothing,
+    rhoS_init::Union{Float64, Nothing}=nothing,
 )
     rhoS_prop_scale = (1 - rhoS_prop_scale^2) / rhoS_prop_scale^2
     
