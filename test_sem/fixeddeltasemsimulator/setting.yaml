@@ -1,0 +1,27 @@
+T: 15
+T_future: 2
+feature_dim: 2
+num_sample: 1000
+burn_in: 100
+threshold: 0.3
+ZeroDelta:
+  thinning: 300
+  rhoS_prop_scale: 0.1
+FixedDelta:
+  thinning: 500
+  tuning: true
+  # delta_prop_scale: 0.025
+  # tau2_prop_scale: 0.003
+  # rhoS_prop_scale: 0.1
+TemporalDelta:
+  thinning: 500
+  tuning: true
+  # delta_prop_scale: 0.03
+  # tau2_prop_scale: 0.003
+  # rhoS_prop_scale: 0.1
+SpatialDelta:
+  thinning: 500
+  tuning: true
+  # delta_prop_scale: 0.05
+  # tau2_prop_scale: 0.005
+  # rhoS_prop_scale: 0.12

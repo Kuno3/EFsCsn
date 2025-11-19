@@ -1,0 +1,78 @@
+using Pkg
+Pkg.activate(".")
+using JLD2, Random, Plots, YAML, CSV, DataFrames
+using EFsCsn
+include("/workspaces/EFsCsn/test_sem/functions_for_test.jl")
+
+function test()
+    folder = "/workspaces/EFsCsn/test_sem/spatialdeltasemsimulator_10/output"
+    setting = load_yaml("/workspaces/EFsCsn/test_sem/spatialdeltasemsimulator_10/setting.yaml")
+
+    W = Matrix(DataFrame(CSV.File("/workspaces/EFsCsn/test_sem/data/W.csv", header=false)))
+    W = row_standardize(W)
+    K = size(W, 1)
+    T = setting["T"]
+    T_future = setting["T_future"]
+    dim = setting["feature_dim"]
+
+    # load parameters
+    beta = [1.0; 0.5]
+    sigma2 = 0.01
+    rhoT = 0.5
+    tau2 = 1.0
+    rhoS = 0.5
+
+    for i in 1:50
+        println("start pattern $i")
+        Random.seed!(i)
+
+        lambda = 2.5 .+ 3.0 * randn(K)
+        delta = lambda ./ sqrt.(1.0 .+ lambda.^2)
+
+        feature = randn(T+T_future, K, dim)
+        feature[:, :, dim] = ones(T+T_future, K)
+
+        pattern = "$(i)"
+        mkpath(joinpath(folder, "$(pattern)/observations"))
+
+        # Generate data
+        simulator = SpatialDeltaSemSimulator(
+            T+T_future,
+            W,
+            feature,
+            beta=beta,
+            sigma2=sigma2,
+            rhoT=rhoT,
+            delta=delta, 
+            tau2=tau2,
+            rhoS=rhoS,
+            seed=i
+        )
+        simulate(simulator)
+        
+        CSV.write(joinpath(folder, "$(pattern)/observations/W.csv"), DataFrame(W, :auto), header=false)
+        feature_reshaped = reshape(permutedims(feature, [2, 1, 3]), (T+T_future) * K, dim)
+        CSV.write(joinpath(folder, "$(pattern)/observations/feature.csv"), DataFrame(feature_reshaped, :auto), header=false)
+        CSV.write(joinpath(folder, "$(pattern)/observations/y.csv"), DataFrame(simulator.y, :auto), header=false)
+
+        # save true parameters
+        dict_true = Dict(
+            "alpha" => simulator.alpha,
+            "theta" => simulator.theta,
+            "beta" => simulator.beta,
+            "sigma2" => simulator.sigma2,
+            "rhoT" => simulator.rhoT,
+            "delta" => simulator.delta,
+            "tau2" => simulator.tau2,
+            "rhoS" => simulator.rhoS
+        )
+        @save joinpath(folder, "$(pattern)/true_parameters.jld2") dict_true
+
+        # Sampling
+        test_spatialdelta(
+            simulator,
+            setting,
+            joinpath(folder, "$(pattern)/spatialdeltapostsampler/"),
+        )
+    end
+end
