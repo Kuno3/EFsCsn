@@ -130,11 +130,19 @@ function sigma2_sampler(sampler::ZeroDeltaPostSampler, theta, beta)
 end
 
 function tau2_sampler(sampler::ZeroDeltaPostSampler, theta, rhoT, rhoS)
-    theta_flatten = theta'[:]
-    Q = Symmetric(rhoS * (Diagonal(sum(sampler.W, dims=2)[:]) - sampler.W) + (1-rhoS) * I(sampler.K))
-    D = create_D(sampler.T, rhoT)
+    # Kronecker積 kron(D, Q) を明示的に構築すると O((TK)²) のメモリ・演算が必要になる。
+    # 代わりに trace 恒等式を利用する:
+    #   theta_flatten' * kron(D, Q) * theta_flatten = tr(theta * Q * theta' * D)
+    #     = Σ_k d_k * (Z[:,k]' * D * Z[:,k])
+    # ただし Z = theta * eigen_vector, d_k = rhoS * λ_k + (1-rhoS)。
+    # これにより計算量が O(T²K + TK²) に削減される (元は O(T²K²))。
+    d = rhoS .* sampler.eigen_values_raw .+ (1 - rhoS)  # K-vector
+    Z  = theta * sampler.eigen_vector                    # T×K
+    D  = create_D(sampler.T, rhoT)                       # T×T
+    DZ = D * Z                                           # T×K
+    quad = dot(d, vec(sum(Z .* DZ, dims=1)))             # Σ_k d_k * Z[:,k]'*D*Z[:,k]
     an = sampler.a_tau2 + sampler.K * sampler.T / 2
-    bn = sampler.b_tau2 + (theta_flatten' * (kron(D, Q) * theta_flatten)) / 2
+    bn = sampler.b_tau2 + quad / 2
     return rand(InverseGamma(an, bn))
 end
 
@@ -209,7 +217,16 @@ function sampling(
     rhoS_samples = zeros(Float64, num_sample)
     lp_list = zeros(Float64, num_sample)
 
-    @showprogress for i in 1:(burn_in + num_sample)
+    for _ in 1:burn_in
+        theta_sampler!(theta, sampler, beta, sigma2, rhoT, tau2, rhoS)
+        beta = beta_sampler(sampler, theta, sigma2)
+        sigma2 = sigma2_sampler(sampler, theta, beta)
+        tau2 = tau2_sampler(sampler, theta, rhoT, rhoS)
+        rhoT = rhoT_sampler(sampler, theta, tau2, rhoS)
+        rhoS, lp = rhoS_sampler(sampler, theta, rhoT, tau2, rhoS, rhoS_prop_scale)
+    end
+
+    @showprogress for i in 1:num_sample
         for _ in 1:thinning
             theta_sampler!(theta, sampler, beta, sigma2, rhoT, tau2, rhoS)
             beta = beta_sampler(sampler, theta, sigma2)
@@ -218,16 +235,13 @@ function sampling(
             rhoT = rhoT_sampler(sampler, theta, tau2, rhoS)
             rhoS, lp = rhoS_sampler(sampler, theta, rhoT, tau2, rhoS, rhoS_prop_scale)
         end
-
-        if i > burn_in
-            theta_samples[i-burn_in, :, :] = theta
-            beta_samples[i-burn_in, :] = beta
-            sigma2_samples[i-burn_in] = sigma2
-            rhoT_samples[i-burn_in] = rhoT
-            tau2_samples[i-burn_in] = tau2
-            rhoS_samples[i-burn_in] = rhoS
-            lp_list[i-burn_in] = log_posterior(sampler, theta, beta, sigma2, rhoT, tau2, rhoS, lp)
-        end
+        theta_samples[i, :, :] = theta
+        beta_samples[i, :] = beta
+        sigma2_samples[i] = sigma2
+        rhoT_samples[i] = rhoT
+        tau2_samples[i] = tau2
+        rhoS_samples[i] = rhoS
+        lp_list[i] = log_posterior(sampler, theta, beta, sigma2, rhoT, tau2, rhoS, lp)
     end
 
     return Dict(
