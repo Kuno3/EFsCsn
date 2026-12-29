@@ -1,8 +1,8 @@
-using Pkg; Pkg.activate("/workspaces/EFsCsn")
+using Pkg; Pkg.activate(joinpath(@__DIR__, ".."))
 using Distributions, LinearAlgebra, Statistics, Random, JLD2, CSV, DataFrames, YAML
 using EFsCsn
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
-include("/workspaces/EFsCsn/src/utils.jl")
+include(joinpath(@__DIR__, "functions_for_test.jl"))
+include(joinpath(@__DIR__, "..", "src", "utils.jl"))
 
 Random.seed!(42)
 
@@ -23,7 +23,7 @@ s = mean(b*(2b^2-1).*num3./sigma_ii.^1.5)
 println("Phase1 skewness smoke test: $(round(s,digits=4)) [OK]")
 
 # Phase 2: load sim data & construct sampler
-obs = "/workspaces/EFsCsn/test/temporaldeltasimulator/output/1/observations"
+obs = joinpath(@__DIR__, "temporaldeltasimulator", "output", "1", "observations")
 W2 = Float64.(Matrix(DataFrame(CSV.File(joinpath(obs,"W.csv"), header=false))))
 y2 = Float64.(Matrix(DataFrame(CSV.File(joinpath(obs,"y.csv"), header=false))))
 ff = Matrix(DataFrame(CSV.File(joinpath(obs,"feature.csv"), header=false)))
@@ -33,7 +33,7 @@ sampler = TemporalDeltaPostSampler(y2, W2, feat2)
 println("Phase2 sampler construction: [OK]")
 
 # Phase 3: load produc reference samples
-ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/temporaldeltapostsampler/samples.jld2")["lagged_results"]
+ref = JLD2.load(joinpath(@__DIR__, "produc", "output", "temporaldeltapostsampler", "samples.jld2"))["lagged_results"]
 println("Phase3 produc ref delta shape: $(size(ref["delta"])) [OK]")
 
 # Check EFsCsn internal functions accessible

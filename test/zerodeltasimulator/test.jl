@@ -1,13 +1,13 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using JLD2, Random, Plots, YAML, CSV, DataFrames
 using EFsCsn
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
 
 
 function test()
-    folder = "/workspaces/EFsCsn/test/zerodeltasimulator/output"
-    setting = load_yaml("/workspaces/EFsCsn/test/zerodeltasimulator/setting.yaml")
+    folder = joinpath(@__DIR__, "output")
+    setting = load_yaml(joinpath(@__DIR__, "setting.yaml"))
 
     W = generate_grid_adjacency(setting["grid_dim"])
     K = size(W, 1)

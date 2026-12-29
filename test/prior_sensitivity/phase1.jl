@@ -1,30 +1,9 @@
 using Pkg
-Pkg.activate(".")
-using Distributions, LinearAlgebra, Plots, Statistics, Random, Printf, StatsBase
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
+using Distributions, LinearAlgebra, Plots, Statistics, Random, JLD2, Printf, StatsBase
 
-# --- Inline helpers (from functions_for_test.jl and utils.jl) ---
-function generate_grid_adjacency(N)
-    n = N * N
-    A = zeros(Int, n, n)
-    for row in 1:N, col in 1:N
-        cur = (row-1)*N + col
-        row > 1 && (nb = (row-2)*N+col;  A[cur,nb]=1; A[nb,cur]=1)
-        row < N && (nb = row*N+col;       A[cur,nb]=1; A[nb,cur]=1)
-        col > 1 && (nb = (row-1)*N+col-1; A[cur,nb]=1; A[nb,cur]=1)
-        col < N && (nb = (row-1)*N+col+1; A[cur,nb]=1; A[nb,cur]=1)
-    end
-    return A
-end
-
-function create_D(N, a)
-    M = zeros(Float64, N, N)
-    for i in 1:N
-        M[i,i] = (i < N) ? (1 + a^2) : 1.0
-        i > 1 && (M[i,i-1] = -a)
-        i < N && (M[i,i+1] = -a)
-    end
-    return M
-end
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
+include(joinpath(@__DIR__, "..", "functions_for_moments.jl"))
 
 Random.seed!(42)
 
@@ -102,7 +81,7 @@ for (i, (mu, sigma)) in enumerate(configs)
 end
 
 # --- Plot helper ---
-mkpath("/tmp/prior_sensitivity_results/phase1")
+mkpath(joinpath(@__DIR__, "output", "phase1"))
 
 # Color by sigma, linestyle by mu
 colors     = [:blue, :red, :green]
@@ -129,17 +108,17 @@ end
 
 # --- Fig 1: lambda distribution ---
 p_lambda = make_density_plot(lambda_draws, labels, "Prior distribution of λ  [Normal(μ, σ)]", "λ")
-savefig(p_lambda, "/tmp/prior_sensitivity_results/phase1/lambda_prior.png")
+savefig(p_lambda, joinpath(@__DIR__, "output", "phase1", "lambda_prior.png"))
 println("Saved lambda_prior.png")
 
 # --- Fig 2: mean skewness (Temporal) ---
 p_skew_t = make_density_plot(skew_temporal, labels, "Prior predictive: mean Skewness [TemporalDelta]", "Mean Skewness")
-savefig(p_skew_t, "/tmp/prior_sensitivity_results/phase1/skewness_temporal.png")
+savefig(p_skew_t, joinpath(@__DIR__, "output", "phase1", "skewness_temporal.png"))
 println("Saved skewness_temporal.png")
 
 # --- Fig 3: mean skewness (Spatial) ---
 p_skew_s = make_density_plot(skew_spatial, labels, "Prior predictive: mean Skewness [SpatialDelta]", "Mean Skewness")
-savefig(p_skew_s, "/tmp/prior_sensitivity_results/phase1/skewness_spatial.png")
+savefig(p_skew_s, joinpath(@__DIR__, "output", "phase1", "skewness_spatial.png"))
 println("Saved skewness_spatial.png")
 
 # --- Summary table ---
@@ -154,4 +133,4 @@ for (i, lab) in enumerate(labels)
             lab, mean(lam), std(lam), mean(st), std(st), mean(ss), std(ss))
 end
 
-println("\nPhase 1 complete. Plots saved to /tmp/prior_sensitivity_results/phase1/")
+println("\nPhase 1 complete. Plots saved to test/prior_sensitivity/output/phase1/")

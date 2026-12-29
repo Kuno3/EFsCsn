@@ -1,7 +1,7 @@
-using Pkg; Pkg.activate(".")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using JLD2, Statistics, LinearAlgebra, Printf
 
-const OUTBASE = "/workspaces/EFsCsn/test/produc/output_multichain_thinned2"
+const OUTBASE = joinpath(@__DIR__, "output_multichain_thinned2")
 
 const SAMPLER_CONFIG = [
     ("zerodelta",     "Normal"),

@@ -1,9 +1,9 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", "..", ".."))
 using JLD2, Plots, Statistics
 const mm = Plots.mm
 
-folder_parent = "/workspaces/EFsCsn/test/produc"
+folder_parent = joinpath(@__DIR__, "..")
 out_dir       = joinpath(folder_parent, "output_analysis")
 
 # ── Load samples ──────────────────────────────────────────────

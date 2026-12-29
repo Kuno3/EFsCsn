@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using Random, JLD2, YAML, Plots, Printf, Statistics, LinearAlgebra, Distributions, ProgressMeter, CSV, DataFrames, MvNormalCDF, StatsBase
 using EFsCsn
 
@@ -10,7 +10,7 @@ function load_yaml(file_path::String)
 end
 
 function med()
-    folder_parent = "/workspaces/EFsCsn/test/produc"
+    folder_parent = @__DIR__
     output_analysis_for_each_simulator(folder_parent)
 end
 

@@ -1,74 +1,11 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", "..", ".."))
 using JLD2, CSV, DataFrames, LinearAlgebra, Statistics, YAML, Plots
 
-function load_yaml(file_path::String)
-    open(file_path, "r") do file
-        YAML.load(file)
-    end
-end
-
-function create_D(N, a)
-    matrix = zeros(Float64, N, N)
-    for i in 1:N
-        matrix[i, i] = (i < N) ? (1 + a^2) : 1
-        if i > 1; matrix[i, i - 1] = -a; end
-        if i < N; matrix[i, i + 1] = -a; end
-    end
-    return matrix
-end
-
-# Returns (skewness, kurtosis, 3rd_moment_num, 4th_moment_num) as T×K matrices
-function compute_all_moments(delta_type, W, T, K, tau2, rhoT, rhoS, delta_params)
-    b = sqrt(2 / pi)
-    Q = Symmetric(rhoS * (Diagonal(sum(W, dims=2)[:]) - W) + (1 - rhoS) * I(K))
-    Omega = tau2 * inv(Q)
-    Omega_s = sqrt(Symmetric(Omega))
-    D = Symmetric(create_D(T, rhoT))
-    invD = inv(D)
-    invD_c = Matrix(cholesky(Symmetric(invD)).L)
-
-    if delta_type == "fixed"
-        delta_s = delta_params
-        gamma_s = 1.0 / sqrt(1 - b^2 * delta_s^2)
-        gamma_arr = fill(gamma_s, T, K)
-        delta_arr = fill(delta_s, T, K)
-    elseif delta_type == "temporal"
-        delta_t = delta_params
-        gamma_t = 1.0 ./ sqrt.(1 .- b^2 .* delta_t .^ 2)
-        gamma_arr = repeat(reshape(gamma_t, T, 1), 1, K)
-        delta_arr = repeat(reshape(delta_t, T, 1), 1, K)
-    elseif delta_type == "spatial"
-        delta_k = delta_params
-        gamma_k = 1.0 ./ sqrt.(1 .- b^2 .* delta_k .^ 2)
-        gamma_arr = repeat(reshape(gamma_k, 1, K), T, 1)
-        delta_arr = repeat(reshape(delta_k, 1, K), T, 1)
-    end
-
-    A = gamma_arr .* delta_arr
-    invD_diag = diag(invD)
-    Omega_diag = diag(Omega)
-    sigma_ii_mat = invD_diag * Omega_diag'
-
-    # 3rd moment numerator: b*(2b²-1) * Σⱼ(Aⱼ * [kron(invD_c, Omega_s)]_{i,j})^3
-    OmegaS3 = Omega_s .^ 3
-    invDc3   = invD_c .^ 3
-    num3 = invDc3 * ((A .^ 3) * OmegaS3)
-    m3_num = b * (2 * b^2 - 1) .* num3          # 3rd moment (numerator of Skewness)
-    skew   = m3_num ./ (sigma_ii_mat .^ 1.5)    # Skewness
-
-    # 4th moment numerator: 2b²*(2-3b²) * Σⱼ(Aⱼ * [kron(invD_c, Omega_s)]_{i,j})^4
-    OmegaS4 = Omega_s .^ 4
-    invDc4   = invD_c .^ 4
-    num4 = invDc4 * ((A .^ 4) * OmegaS4)
-    m4_num = 2 * b^2 * (2 - 3 * b^2) .* num4   # 4th moment (numerator of Kurtosis)
-    kurt   = m4_num ./ (sigma_ii_mat .^ 2)      # Kurtosis
-
-    return skew, kurt, m3_num, m4_num
-end
+include(joinpath(@__DIR__, "..", "..", "functions_for_moments.jl"))
 
 # ============================================================
-folder_parent = "/workspaces/EFsCsn/test/produc"
+folder_parent = joinpath(@__DIR__, "..")
 setting = load_yaml(joinpath(folder_parent, "setting.yaml"))
 T = setting["T"]
 W = Matrix(DataFrame(CSV.File(joinpath(folder_parent, "data/W.csv"), header=false)))

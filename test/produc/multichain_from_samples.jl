@@ -1,10 +1,10 @@
-using Pkg; Pkg.activate(".")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 ENV["GKSwstype"] = "100"
 using Random, Statistics, JLD2, YAML, CSV, DataFrames, Plots, LaTeXStrings
 gr()
 using EFsCsn
 
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
 
 const CHAIN_COLORS = [:steelblue, :crimson, :forestgreen, :darkorange]
 const BETA_LABELS = [
@@ -21,7 +21,7 @@ const BETA_LABELS = [
 # データ読み込み
 # ===========================================================
 function load_produc()
-    folder = "/workspaces/EFsCsn/test/produc"
+    folder = @__DIR__
     setting = YAML.load_file(joinpath(folder, "setting.yaml"))
     W = Matrix(DataFrame(CSV.File(joinpath(folder, "data/W.csv"), header=false)))
     K = size(W, 1)
@@ -178,8 +178,8 @@ end
 # メイン
 # ===========================================================
 function main()
-    outbase    = "/workspaces/EFsCsn/test/produc/output_multichain_from_samples"
-    produc_out = "/workspaces/EFsCsn/test/produc/output"
+    outbase    = joinpath(@__DIR__, "output_multichain_from_samples")
+    produc_out = joinpath(@__DIR__, "output")
     mkpath(outbase)
 
     y, W, feature = load_produc()

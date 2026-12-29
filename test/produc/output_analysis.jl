@@ -1,10 +1,10 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using Random, JLD2, YAML, Plots, Printf, Statistics, LinearAlgebra, Distributions, ProgressMeter, CSV, DataFrames, MvNormalCDF
 using EFsCsn
 
 function output_analysis()
-    folder_parent = "/workspaces/EFsCsn/test/produc"
+    folder_parent = @__DIR__
     output_analysis_for_each_simulator(folder_parent)
 end
 

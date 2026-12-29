@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(".")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 ENV["GKSwstype"] = "100"
 using JLD2, Plots, LaTeXStrings, Statistics
 gr()
@@ -6,7 +6,7 @@ gr()
 # ===========================================================
 # 設定
 # ===========================================================
-const OUTBASE   = "/workspaces/EFsCsn/test/produc/output_multichain_from_samples"
+const OUTBASE   = joinpath(@__DIR__, "output_multichain_from_samples")
 const OUTFILE_PDF = joinpath(OUTBASE, "trace_beta_combined.pdf")
 const OUTFILE_EPS = joinpath(OUTBASE, "trace_beta_combined.eps")
 const OUTFILE_PNG = joinpath(OUTBASE, "trace_beta_combined.png")

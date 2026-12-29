@@ -1,30 +1,9 @@
 using Pkg
-Pkg.activate(".")
-using Distributions, LinearAlgebra, Plots, Statistics, Random, StatsBase, Printf
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
+using Distributions, LinearAlgebra, Plots, Statistics, Random, JLD2, StatsBase, Printf
 
-# --- Grid / matrix helpers ---
-function generate_grid_adjacency(N)
-    n = N * N
-    A = zeros(Int, n, n)
-    for row in 1:N, col in 1:N
-        cur = (row-1)*N + col
-        row > 1 && (nb = (row-2)*N+col;  A[cur,nb]=1; A[nb,cur]=1)
-        row < N && (nb = row*N+col;       A[cur,nb]=1; A[nb,cur]=1)
-        col > 1 && (nb = (row-1)*N+col-1; A[cur,nb]=1; A[nb,cur]=1)
-        col < N && (nb = (row-1)*N+col+1; A[cur,nb]=1; A[nb,cur]=1)
-    end
-    return A
-end
-
-function create_D(N, a)
-    M = zeros(Float64, N, N)
-    for i in 1:N
-        M[i,i] = (i < N) ? (1 + a^2) : 1.0
-        i > 1 && (M[i,i-1] = -a)
-        i < N && (M[i,i+1] = -a)
-    end
-    return M
-end
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
+include(joinpath(@__DIR__, "..", "functions_for_moments.jl"))
 
 Random.seed!(42)
 
@@ -162,10 +141,10 @@ pcombined = plot(pt, ps;
     bottom_margin = 5Plots.mm,
 )
 
-mkpath("/tmp/prior_sensitivity_results/phase1")
-savefig(pcombined, "/tmp/prior_sensitivity_results/phase1/skewness_TL_SL_paper.png")
+mkpath(joinpath(@__DIR__, "output", "phase1"))
+savefig(pcombined, joinpath(@__DIR__, "output", "phase1", "skewness_TL_SL_paper.png"))
 println("Saved: skewness_TL_SL_paper.png")
 
-savefig(pt, "/tmp/prior_sensitivity_results/phase1/skewness_TL_paper.png")
-savefig(ps, "/tmp/prior_sensitivity_results/phase1/skewness_SL_paper.png")
+savefig(pt, joinpath(@__DIR__, "output", "phase1", "skewness_TL_paper.png"))
+savefig(ps, joinpath(@__DIR__, "output", "phase1", "skewness_SL_paper.png"))
 println("Saved: skewness_TL_paper.png, skewness_SL_paper.png")

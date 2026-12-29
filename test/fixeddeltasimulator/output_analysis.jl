@@ -1,8 +1,8 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using Random, JLD2, YAML, Plots, Printf, Statistics, LinearAlgebra, Distributions, ProgressMeter, CSV, DataFrames, MvNormalCDF
 using EFsCsn
-include("/workspaces/EFsCsn/test/functions_for_output_analysis.jl")
+include(joinpath(@__DIR__, "..", "functions_for_output_analysis.jl"))
 
 function rmse(
     post_sampler,
@@ -66,6 +66,6 @@ function rmse(
 end
 
 function output_analysis()
-    folder_parent = "/workspaces/EFsCsn/test/fixeddeltasimulator"
+    folder_parent = @__DIR__
     output_analysis_for_each_simulator(folder_parent)
 end

@@ -1,11 +1,11 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using Distributions, LinearAlgebra, Plots, Statistics, Random, JLD2, CSV, DataFrames, ProgressMeter, Printf, YAML, StatsBase
 using EFsCsn
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
-include("/workspaces/EFsCsn/src/utils.jl")
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
+include(joinpath(@__DIR__, "..", "..", "src", "utils.jl"))
 
-mkpath("/tmp/prior_sensitivity_results/phase3")
+mkpath(joinpath(@__DIR__, "output", "phase3"))
 
 # ============================================================
 # Sampling settings (from produc/setting.yaml)
@@ -158,7 +158,7 @@ end
 # ============================================================
 # Load produc data
 # ============================================================
-produc_folder = "/workspaces/EFsCsn/test/produc"
+produc_folder = joinpath(@__DIR__, "..", "produc")
 setting_p = YAML.load(open(joinpath(produc_folder, "setting.yaml")))
 W_p   = Float64.(Matrix(DataFrame(CSV.File(joinpath(produc_folder, "data/W.csv"), header=false))))
 K_p   = size(W_p, 1)
@@ -291,8 +291,8 @@ for (ci, (_, label)) in enumerate(kappa0_configs)
     add_density!(p1, results_tp[label]["mean_lambda"],   label, colors_kappa[ci])
     add_density!(p2, results_tp[label]["mean_skewness"], label, colors_kappa[ci])
 end
-savefig(p1, "/tmp/prior_sensitivity_results/phase3/temporal_produc_lambda.png")
-savefig(p2, "/tmp/prior_sensitivity_results/phase3/temporal_produc_skewness.png")
+savefig(p1, joinpath(@__DIR__, "output", "phase3", "temporal_produc_lambda.png"))
+savefig(p2, joinpath(@__DIR__, "output", "phase3", "temporal_produc_skewness.png"))
 println("  Saved temporal produc density plots.")
 
 # Trace plots for all kappa0 configs
@@ -302,7 +302,7 @@ for (ci, (_, label)) in enumerate(kappa0_configs)
     plot!(p_trace, results_tp[label]["mean_lambda"], label=label,
           color=colors_kappa[ci], linewidth=1)
 end
-savefig(p_trace, "/tmp/prior_sensitivity_results/phase3/temporal_produc_trace.png")
+savefig(p_trace, joinpath(@__DIR__, "output", "phase3", "temporal_produc_trace.png"))
 println("  Saved temporal produc trace plot.")
 
 # ============================================================
@@ -340,8 +340,8 @@ for (ci, (_, label)) in enumerate(kappa0_configs)
     add_density!(p3, results_sp[label]["mean_lambda"],   label, colors_kappa[ci])
     add_density!(p4, results_sp[label]["mean_skewness"], label, colors_kappa[ci])
 end
-savefig(p3, "/tmp/prior_sensitivity_results/phase3/spatial_produc_lambda.png")
-savefig(p4, "/tmp/prior_sensitivity_results/phase3/spatial_produc_skewness.png")
+savefig(p3, joinpath(@__DIR__, "output", "phase3", "spatial_produc_lambda.png"))
+savefig(p4, joinpath(@__DIR__, "output", "phase3", "spatial_produc_skewness.png"))
 println("  Saved spatial produc density plots.")
 
 p_trace2 = plot(title="Trace: mean λ [SpatialDelta | produc]",
@@ -350,7 +350,7 @@ for (ci, (_, label)) in enumerate(kappa0_configs)
     plot!(p_trace2, results_sp[label]["mean_lambda"], label=label,
           color=colors_kappa[ci], linewidth=1)
 end
-savefig(p_trace2, "/tmp/prior_sensitivity_results/phase3/spatial_produc_trace.png")
+savefig(p_trace2, joinpath(@__DIR__, "output", "phase3", "spatial_produc_trace.png"))
 println("  Saved spatial produc trace plot.")
 
 # ============================================================
@@ -376,4 +376,4 @@ for (_, label) in kappa0_configs
             label, mean(ml), std(ml), mean(ms), std(ms))
 end
 
-println("\nPhase 3 complete. Results saved to /tmp/prior_sensitivity_results/phase3/")
+println("\nPhase 3 complete. Results saved to test/prior_sensitivity/output/phase3/")

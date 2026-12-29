@@ -1,11 +1,11 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using JLD2, Random, Plots, YAML, CSV, DataFrames, Statistics
 using EFsCsn
 
 function test()
-    folder = "/workspaces/EFsCsn/test/produc"
-    setting = load_yaml("/workspaces/EFsCsn/test/produc/setting.yaml")
+    folder = @__DIR__
+    setting = load_yaml(joinpath(@__DIR__, "setting.yaml"))
     Random.seed!(1234)
 
     W = Matrix(DataFrame(CSV.File(joinpath(folder, "data/W.csv"), header=false)))
@@ -157,7 +157,7 @@ function find_good_prop(sampler, limit=20)
     tau2_prop_scale = (tau2_prop_scale_low + tau2_prop_scale_high) / 2
     rhoS_prop_scale = (rhoS_prop_scale_low + rhoS_prop_scale_high) / 2
 
-    result_ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/spatialdeltapostsampler/samples.jld2")["lagged_results"]
+    result_ref = JLD2.load(joinpath(@__DIR__, "output", "spatialdeltapostsampler", "samples.jld2"))["lagged_results"]
 
     accept_ratio_delta = 0
     accept_ratio_tau2 = 0
@@ -234,7 +234,7 @@ function test_zerodelta(
 )
     println("start ZeroDeltaPostSampler")
     mkpath(folder)
-    result_ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/zerodeltapostsampler/samples.jld2")["lagged_results"]
+    result_ref = JLD2.load(joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
 
     sampler = ZeroDeltaPostSampler(
         y,
@@ -328,7 +328,7 @@ function test_fixeddelta(
     sampler_name = "FixedDelta"
     mkpath(folder)
 
-    result_ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/zerodeltapostsampler/samples.jld2")["lagged_results"]
+    result_ref = JLD2.load(joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
     sampler = FixedDeltaPostSampler(
         y,
         W,
@@ -459,7 +459,7 @@ function test_temporaldelta(
     sampler_name = "TemporalDelta"
     mkpath(folder)
 
-    result_ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/zerodeltapostsampler/samples.jld2")["lagged_results"]
+    result_ref = JLD2.load(joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
     sampler = TemporalDeltaPostSampler(
         y,
         W,
@@ -599,7 +599,7 @@ function test_spatialdelta(
     sampler_name = "SpatialDelta"
     mkpath(folder)
 
-    result_ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/spatialdeltapostsampler/samples.jld2")["lagged_results"]
+    result_ref = JLD2.load(joinpath(@__DIR__, "output", "spatialdeltapostsampler", "samples.jld2"))["lagged_results"]
     sampler = SpatialDeltaPostSampler(
         y,
         W,

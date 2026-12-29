@@ -1,3 +1,5 @@
+using Pkg
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using LinearAlgebra
 using Distributions
 using Plots
@@ -116,7 +118,9 @@ plt_grid = plot(all_plts...;
     margin = 8Plots.mm)
 
 display(plt_grid)
-savefig(plt_grid, "/workspaces/EFsCsn/efscn_contour_grid.png")
-savefig(plt_grid, "/workspaces/EFsCsn/efscn_contour_grid.pdf")
-run(`gs -dBATCH -dNOPAUSE -sDEVICE=eps2write -sOutputFile=/workspaces/EFsCsn/efscn_contour_grid.eps /workspaces/EFsCsn/efscn_contour_grid.pdf`)
+out_dir = joinpath(@__DIR__, "output")
+mkpath(out_dir)
+savefig(plt_grid, joinpath(out_dir, "efscn_contour_grid.png"))
+savefig(plt_grid, joinpath(out_dir, "efscn_contour_grid.pdf"))
+run(`gs -dBATCH -dNOPAUSE -sDEVICE=eps2write -sOutputFile=$(joinpath(out_dir, "efscn_contour_grid.eps")) $(joinpath(out_dir, "efscn_contour_grid.pdf"))`)
 println("Saved: efscn_contour_grid.png / .pdf / .eps")

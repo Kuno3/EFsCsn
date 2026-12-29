@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate("/workspaces/EFsCsn")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using JLD2, Statistics, Printf
 
 # ---- 関数 ----
@@ -33,7 +33,7 @@ function split_rhat(x)
 end
 
 # ---- データ ----
-produc_out = "/workspaces/EFsCsn/test/produc/output"
+produc_out = joinpath(@__DIR__, "output")
 samplers = [
     ("Normal",   "zerodeltapostsampler"),
     ("FS-CSN",   "fixeddeltapostsampler"),

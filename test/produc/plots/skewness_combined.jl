@@ -1,9 +1,9 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", "..", ".."))
 using CSV, DataFrames, Plots
 const mm = Plots.mm
 
-folder_parent = "/workspaces/EFsCsn/test/produc"
+folder_parent = joinpath(@__DIR__, "..")
 
 # State names from usaww.csv
 usaww = CSV.read(joinpath(folder_parent, "data/usaww.csv"), DataFrame)

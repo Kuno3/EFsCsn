@@ -1,8 +1,8 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, ".."))
 using Random, Statistics, JLD2, YAML, CSV, DataFrames, Printf
 using EFsCsn
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
+include(joinpath(@__DIR__, "functions_for_test.jl"))
 
 const LATENT_KEYS = Set(["theta", "alpha"])
 
@@ -152,7 +152,7 @@ end
 # データ生成
 # ======================================================
 function setup_data_zerodelta()
-    setting = load_yaml("/workspaces/EFsCsn/test/spatialdeltasimulator/setting.yaml")
+    setting = load_yaml(joinpath(@__DIR__, "spatialdeltasimulator", "setting.yaml"))
     W   = generate_grid_adjacency(setting["grid_dim"])
     T   = setting["T"]; T_future = setting["T_future"]; dim = setting["feature_dim"]
     Random.seed!(1)

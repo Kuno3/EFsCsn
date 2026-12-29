@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 
 using JLD2
 using CSV
@@ -220,7 +220,7 @@ function save_lambda_overall_rmse_plot(folder_output::AbstractString, folder_out
 end
 
 function main()
-    folder_parent = "/workspaces/EFsCsn/test/spatialdeltasimulator_larget"
+    folder_parent = @__DIR__
     folder_output = joinpath(folder_parent, "output")
     folder_out_analysis = joinpath(folder_parent, "output_analysis")
     mkpath(folder_out_analysis)

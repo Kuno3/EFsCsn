@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using JLD2, CSV, DataFrames, Statistics, YAML, Printf
 
 function load_yaml(file_path::String)
@@ -156,10 +156,10 @@ end
 # Main loop
 # ---------------------------------------------------------------
 simulators = [
-    ("zerodelta",     "/workspaces/EFsCsn/test/zerodeltasimulator"),
-    ("fixeddelta",    "/workspaces/EFsCsn/test/fixeddeltasimulator"),
-    ("temporaldelta", "/workspaces/EFsCsn/test/temporaldeltasimulator"),
-    ("spatialdelta",  "/workspaces/EFsCsn/test/spatialdeltasimulator"),
+    ("zerodelta",     joinpath(@__DIR__, "..", "zerodeltasimulator")),
+    ("fixeddelta",    joinpath(@__DIR__, "..", "fixeddeltasimulator")),
+    ("temporaldelta", joinpath(@__DIR__, "..", "temporaldeltasimulator")),
+    ("spatialdelta",  joinpath(@__DIR__, "..", "spatialdeltasimulator")),
 ]
 post_samplers = ["zerodeltapostsampler","fixeddeltapostsampler",
                  "temporaldeltapostsampler","spatialdeltapostsampler"]

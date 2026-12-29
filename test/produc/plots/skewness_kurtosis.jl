@@ -1,72 +1,11 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", "..", ".."))
 using JLD2, CSV, DataFrames, LinearAlgebra, Statistics, YAML, Plots
 
-function load_yaml(file_path::String)
-    open(file_path, "r") do file
-        YAML.load(file)
-    end
-end
-
-function create_D(N, a)
-    matrix = zeros(Float64, N, N)
-    for i in 1:N
-        matrix[i, i] = (i < N) ? (1 + a^2) : 1
-        if i > 1; matrix[i, i - 1] = -a; end
-        if i < N; matrix[i, i + 1] = -a; end
-    end
-    return matrix
-end
-
-# Returns T×K skewness and kurtosis matrices for one posterior sample
-function compute_skew_kurt(delta_type, W, T, K, tau2, rhoT, rhoS, delta_params)
-    b = sqrt(2 / pi)
-    Q = Symmetric(rhoS * (Diagonal(sum(W, dims=2)[:]) - W) + (1 - rhoS) * I(K))
-    Omega = tau2 * inv(Q)
-    Omega_s = sqrt(Symmetric(Omega))
-    D = Symmetric(create_D(T, rhoT))
-    invD = inv(D)
-    invD_c = Matrix(cholesky(Symmetric(invD)).L)
-
-    if delta_type == "fixed"
-        delta_s = delta_params
-        gamma_s = 1.0 / sqrt(1 - b^2 * delta_s^2)
-        gamma_arr = fill(gamma_s, T, K)
-        delta_arr = fill(delta_s, T, K)
-    elseif delta_type == "temporal"
-        delta_t = delta_params
-        gamma_t = 1.0 ./ sqrt.(1 .- b^2 .* delta_t .^ 2)
-        gamma_arr = repeat(reshape(gamma_t, T, 1), 1, K)
-        delta_arr = repeat(reshape(delta_t, T, 1), 1, K)
-    elseif delta_type == "spatial"
-        delta_k = delta_params
-        gamma_k = 1.0 ./ sqrt.(1 .- b^2 .* delta_k .^ 2)
-        gamma_arr = repeat(reshape(gamma_k, 1, K), T, 1)
-        delta_arr = repeat(reshape(delta_k, 1, K), T, 1)
-    end
-
-    A = gamma_arr .* delta_arr
-    invD_diag = diag(invD)
-    Omega_diag = diag(Omega)
-    sigma_ii_mat = invD_diag * Omega_diag'
-
-    # Skewness
-    OmegaS3 = Omega_s .^ 3
-    invDc3 = invD_c .^ 3
-    num3 = invDc3 * ((A .^ 3) * OmegaS3)
-    skew_mat = b * (2 * b^2 - 1) .* num3 ./ (sigma_ii_mat .^ 1.5)
-
-    # Kurtosis
-    OmegaS4 = Omega_s .^ 4
-    invDc4 = invD_c .^ 4
-    num4 = invDc4 * ((A .^ 4) * OmegaS4)
-    kurt_mat = 2 * b^2 * (2 - 3 * b^2) .* num4 ./ (sigma_ii_mat .^ 2)
-
-    return skew_mat, kurt_mat
-end
+include(joinpath(@__DIR__, "..", "..", "functions_for_moments.jl"))
 
 # ============================================================
-folder_parent = "/workspaces/EFsCsn/test/produc"
+folder_parent = joinpath(@__DIR__, "..")
 setting = load_yaml(joinpath(folder_parent, "setting.yaml"))
 T = setting["T"]
 W = Matrix(DataFrame(CSV.File(joinpath(folder_parent, "data/W.csv"), header=false)))
@@ -101,7 +40,7 @@ for (post_sampler, delta_type) in post_samplers
             delta_params = samples["delta"][n, :]
         end
 
-        sk, ku = compute_skew_kurt(
+        sk, ku, _, _ = compute_all_moments(
             delta_type, W, T, K,
             samples["tau2"][n], samples["rhoT"][n], samples["rhoS"][n],
             delta_params

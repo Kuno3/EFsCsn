@@ -1,11 +1,11 @@
 using Pkg
-Pkg.activate(".")
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using Distributions, LinearAlgebra, Plots, Statistics, Random, JLD2, CSV, DataFrames, ProgressMeter, Printf, YAML, StatsBase
 using EFsCsn
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
-include("/workspaces/EFsCsn/src/utils.jl")
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
+include(joinpath(@__DIR__, "..", "..", "src", "utils.jl"))
 
-mkpath("/tmp/prior_sensitivity_results/phase2")
+mkpath(joinpath(@__DIR__, "output", "phase2"))
 
 # ============================================================
 # Custom sampling loops with parameterised kappa0
@@ -225,8 +225,8 @@ thinning       = 30
 # --- TemporalDelta simulation ---
 # ============================================================
 println("\n===== TemporalDelta Simulator (output/1) =====")
-sim_folder_t = "/workspaces/EFsCsn/test/temporaldeltasimulator/output/1"
-setting_path_t = "/workspaces/EFsCsn/test/temporaldeltasimulator/setting.yaml"
+sim_folder_t = joinpath(@__DIR__, "..", "temporaldeltasimulator", "output", "1")
+setting_path_t = joinpath(@__DIR__, "..", "temporaldeltasimulator", "setting.yaml")
 y_t, W_t, T_t, K_t, feat_t, true_t = load_sim_data(sim_folder_t, setting_path_t)
 
 # Load existing Base result as init
@@ -238,7 +238,7 @@ true_lambda_t = true_t["delta"][1:T_t] ./ sqrt.(1 .- true_t["delta"][1:T_t] .^ 2
 sampler_t = TemporalDeltaPostSampler(y_t, W_t, feat_t)
 
 # Fetch proposal scales from existing log (use setting.yaml defaults as fallback)
-setting_t = YAML.load(open("/workspaces/EFsCsn/test/temporaldeltasimulator/setting.yaml"))
+setting_t = YAML.load(open(joinpath(@__DIR__, "..", "temporaldeltasimulator", "setting.yaml")))
 delta_ps_t  = 0.05
 tau2_ps_t   = 0.003
 rhoS_ps_t   = 0.1
@@ -278,7 +278,7 @@ for (ci, (kappa0, label)) in enumerate(kappa0_configs)
     dens  = h.weights ./ (sum(h.weights) * (edges[2] - edges[1]))
     plot!(p1, mids, dens, label=label, color=colors_kappa[ci], linewidth=2)
 end
-savefig(p1, "/tmp/prior_sensitivity_results/phase2/temporal_sim_lambda.png")
+savefig(p1, joinpath(@__DIR__, "output", "phase2", "temporal_sim_lambda.png"))
 
 # --- Plot: mean skewness posterior (TemporalDelta simulation) ---
 # True skewness
@@ -301,15 +301,15 @@ for (ci, (kappa0, label)) in enumerate(kappa0_configs)
     dens  = h.weights ./ (sum(h.weights) * (edges[2] - edges[1]))
     plot!(p2, mids, dens, label=label, color=colors_kappa[ci], linewidth=2)
 end
-savefig(p2, "/tmp/prior_sensitivity_results/phase2/temporal_sim_skewness.png")
+savefig(p2, joinpath(@__DIR__, "output", "phase2", "temporal_sim_skewness.png"))
 println("Saved temporal sim plots.")
 
 # ============================================================
 # --- SpatialDelta simulation ---
 # ============================================================
 println("\n===== SpatialDelta Simulator (output/1) =====")
-sim_folder_s = "/workspaces/EFsCsn/test/spatialdeltasimulator/output/1"
-setting_path_s = "/workspaces/EFsCsn/test/spatialdeltasimulator/setting.yaml"
+sim_folder_s = joinpath(@__DIR__, "..", "spatialdeltasimulator", "output", "1")
+setting_path_s = joinpath(@__DIR__, "..", "spatialdeltasimulator", "setting.yaml")
 y_s, W_s, T_s, K_s, feat_s, true_s = load_sim_data(sim_folder_s, setting_path_s)
 
 ref_s = JLD2.load(joinpath(sim_folder_s, "spatialdeltapostsampler/samples.jld2"))["lagged_results"]
@@ -317,7 +317,7 @@ true_lambda_s = true_s["delta"] ./ sqrt.(1 .- true_s["delta"] .^ 2)
 
 sampler_s = SpatialDeltaPostSampler(y_s, W_s, feat_s)
 
-setting_s  = YAML.load(open("/workspaces/EFsCsn/test/spatialdeltasimulator/setting.yaml"))
+setting_s  = YAML.load(open(joinpath(@__DIR__, "..", "spatialdeltasimulator", "setting.yaml")))
 delta_ps_s  = 0.05
 tau2_ps_s   = 0.005
 rhoS_ps_s   = 0.12
@@ -361,7 +361,7 @@ for (ci, (kappa0, label)) in enumerate(kappa0_configs)
     dens  = h.weights ./ (sum(h.weights) * (edges[2] - edges[1]))
     plot!(p3, mids, dens, label=label, color=colors_kappa[ci], linewidth=2)
 end
-savefig(p3, "/tmp/prior_sensitivity_results/phase2/spatial_sim_lambda.png")
+savefig(p3, joinpath(@__DIR__, "output", "phase2", "spatial_sim_lambda.png"))
 
 p4 = plot(title="Posterior of mean Skewness  [SpatialDelta sim]",
           xlabel="mean Skewness", ylabel="Density", legend=:topright, size=(700, 450))
@@ -374,7 +374,7 @@ for (ci, (kappa0, label)) in enumerate(kappa0_configs)
     dens  = h.weights ./ (sum(h.weights) * (edges[2] - edges[1]))
     plot!(p4, mids, dens, label=label, color=colors_kappa[ci], linewidth=2)
 end
-savefig(p4, "/tmp/prior_sensitivity_results/phase2/spatial_sim_skewness.png")
+savefig(p4, joinpath(@__DIR__, "output", "phase2", "spatial_sim_skewness.png"))
 println("Saved spatial sim plots.")
 
 # ============================================================
@@ -401,4 +401,4 @@ for (_, label) in kappa0_configs
             label, mean(ml), std(ml), mean(ms), std(ms))
 end
 
-println("\nPhase 2 complete. Plots saved to /tmp/prior_sensitivity_results/phase2/")
+println("\nPhase 2 complete. Plots saved to test/prior_sensitivity/output/phase2/")

@@ -1,11 +1,11 @@
-using Pkg; Pkg.activate(".")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 ENV["GKSwstype"] = "100"
 using Random, Statistics, LinearAlgebra, JLD2, YAML, CSV, DataFrames, Printf
 using EFsCsn
 
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
 
-const OUTBASE   = "/workspaces/EFsCsn/test/produc/output_multichain_thinned2"
+const OUTBASE   = joinpath(@__DIR__, "output_multichain_thinned2")
 const N_CHAINS  = 4
 const N_SAMPLE  = 1000
 const BURN_IN   = 10_000
@@ -13,7 +13,7 @@ const SEEDS     = [100, 200, 300, 400]
 const THINNING_TL = 2000
 
 function load_produc()
-    folder = "/workspaces/EFsCsn/test/produc"
+    folder = @__DIR__
     setting = YAML.load_file(joinpath(folder, "setting.yaml"))
     W = Matrix(DataFrame(CSV.File(joinpath(folder, "data/W.csv"), header=false)))
     T = setting["T"]; T_future = setting["T_future"]; dim = setting["feature_dim"]
@@ -26,7 +26,7 @@ function load_produc()
 end
 
 function load_init_td()
-    ref = JLD2.load("/workspaces/EFsCsn/test/produc/output/temporaldeltapostsampler/samples.jld2")["lagged_results"]
+    ref = JLD2.load(joinpath(@__DIR__, "output", "temporaldeltapostsampler", "samples.jld2"))["lagged_results"]
     return (
         theta_init     = ref["theta"][end, :, :],
         alpha_init     = ref["alpha"][end, :, :],

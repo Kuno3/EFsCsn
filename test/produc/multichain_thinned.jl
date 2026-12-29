@@ -1,9 +1,9 @@
-using Pkg; Pkg.activate(".")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 ENV["GKSwstype"] = "100"
 using Random, Statistics, JLD2, YAML, CSV, DataFrames, Printf
 using EFsCsn
 
-include("/workspaces/EFsCsn/test/functions_for_test.jl")
+include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
 
 # ===========================================================
 # Tuned proposal scales from raw 100k chains
@@ -39,7 +39,7 @@ const SEEDS     = [100, 200, 300, 400]
 # Data loading
 # ===========================================================
 function load_produc()
-    folder = "/workspaces/EFsCsn/test/produc"
+    folder = @__DIR__
     setting = YAML.load_file(joinpath(folder, "setting.yaml"))
     W = Matrix(DataFrame(CSV.File(joinpath(folder, "data/W.csv"), header=false)))
     T = setting["T"]
@@ -57,7 +57,7 @@ end
 # Init values from samples.jld2
 # ===========================================================
 function load_init(sampler_key)
-    base = "/workspaces/EFsCsn/test/produc/output"
+    base = joinpath(@__DIR__, "output")
     path = joinpath(base, "$(sampler_key)postsampler", "samples.jld2")
     ref  = JLD2.load(path)["lagged_results"]
     init = Dict{Symbol,Any}(
@@ -85,7 +85,7 @@ end
 
 # zerodelta has no alpha/delta
 function load_init_zerodelta()
-    base = "/workspaces/EFsCsn/test/produc/output"
+    base = joinpath(@__DIR__, "output")
     ref  = JLD2.load(joinpath(base, "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
     return (
         theta_init  = ref["theta"][end, :, :],
@@ -231,7 +231,7 @@ end
 # Main
 # ===========================================================
 function main()
-    outbase = "/workspaces/EFsCsn/test/produc/output_multichain_thinned2"
+    outbase = joinpath(@__DIR__, "output_multichain_thinned2")
     mkpath(outbase)
 
     y, W, feature = load_produc()

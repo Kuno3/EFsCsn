@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(".")
+using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
 ENV["GKSwstype"] = "100"   # ヘッドレス環境でGRのGUI Windowを無効化
 using Random, Statistics, JLD2, YAML, CSV, DataFrames, Printf, Plots, LaTeXStrings
 gr()
@@ -20,7 +20,7 @@ const BETA_LABELS    = [
 # データ読み込み
 # ===========================================================
 function load_produc()
-    folder = "/workspaces/EFsCsn/test/produc"
+    folder = @__DIR__
     W = Matrix(DataFrame(CSV.File(joinpath(folder, "data/W.csv"), header=false)))
     K, T = size(W, 1), YAML.load_file(joinpath(folder, "setting.yaml"))["T"]
     T_future = YAML.load_file(joinpath(folder, "setting.yaml"))["T_future"]
@@ -203,7 +203,7 @@ end
 # 既存 samples.jld2 の診断 (ACF / ESS / split-R-hat)
 function analyze_existing_samples(outdir)
     mkpath(outdir)
-    produc_out = "/workspaces/EFsCsn/test/produc/output"
+    produc_out = joinpath(@__DIR__, "output")
     samplers = [
         ("ZeroDelta",     "zerodeltapostsampler"),
         ("FixedDelta",    "fixeddeltapostsampler"),
@@ -346,7 +346,7 @@ end
 # ===========================================================
 function make_beta_convergence_tex(outdir)
     mkpath(outdir)
-    produc_out = "/workspaces/EFsCsn/test/produc/output"
+    produc_out = joinpath(@__DIR__, "output")
     samplers = [
         ("Normal",   "zerodeltapostsampler"),
         ("FS-CSN",   "fixeddeltapostsampler"),
@@ -595,7 +595,7 @@ end
 # ===========================================================
 function main()
     Random.seed!(42)
-    outbase = "/workspaces/EFsCsn/test/produc/output_multichain"
+    outbase = joinpath(@__DIR__, "output_multichain")
     y, W, feature, K, T = load_produc()
     N_raw = 10000
 
