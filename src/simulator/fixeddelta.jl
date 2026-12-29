@@ -1,5 +1,18 @@
-using Random, Distributions, LinearAlgebra
+"""
+    FixedDeltaSimulator(T, W, feature; beta, sigma2, rhoT, delta, tau2, rhoS, theta_init, seed=1234)
 
+Simulator for the model with one skewness parameter `delta` shared by all times and locations and conditional autoregressive (CAR) spatial errors.
+Pass it to [`simulate`](@ref) to generate data.
+
+# Arguments
+- `T`: number of time points.
+- `W`: symmetric K×K spatial weights with zero diagonal, e.g. a 0/1 adjacency matrix.
+- `feature`: T×K×p covariate array.
+- `seed`: seeds the global random number generator.
+
+Parameters that are not given are drawn at random; `delta` is a scalar with entries in (-1, 1).
+`theta_init`, the state before the first time point, defaults to zero.
+"""
 struct FixedDeltaSimulator
     T::Int
     W::Array{Float64,2}
@@ -18,6 +31,7 @@ struct FixedDeltaSimulator
     alpha::Array{Float64,2}
 
     function FixedDeltaSimulator(T, W, feature; beta=nothing, sigma2=nothing, rhoT=nothing, delta=nothing, tau2=nothing, rhoS=nothing, seed=1234, theta_init=nothing)
+        check_simulator_inputs(T, W, feature, :car; beta, theta_init, delta)
         Random.seed!(seed)
         K = size(W, 1)
         dim = size(feature, 3)
@@ -48,4 +62,5 @@ function simulate(simulator::FixedDeltaSimulator)
         simulator.theta[t, :] = simulator.rhoT * simulator.theta[t-1, :] + gamma * Omega_s * (sqrt(1-simulator.delta^2) * rand(Normal(0, 1), simulator.K) + simulator.delta * (simulator.alpha[t, :] .- b))
         simulator.y[t, :] = simulator.feature[t, :, :] * simulator.beta + simulator.theta[t, :] + sqrt(simulator.sigma2) * randn(simulator.K)
     end
+    return simulator
 end

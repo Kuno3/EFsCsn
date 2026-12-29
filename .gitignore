@@ -1,7 +1,12 @@
 Manifest.toml
-output/
 .devcontainerw
 notebook/
 .devcontainer/
-test/
 test_sem/
+
+# MCMC samples and other large generated files
+output/
+output_multichain*/
+*.jld2
+test/**/*.eps
+test/**/*.pdf

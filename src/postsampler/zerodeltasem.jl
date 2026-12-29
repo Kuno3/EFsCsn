@@ -1,5 +1,18 @@
-using LinearAlgebra, Random, Distributions, ProgressMeter
+"""
+    ZeroDeltaSemPostSampler(y, W, feature; nu2_beta=100.0, a_sigma2=1.0, b_sigma2=0.01, a_tau2=1.0, b_tau2=0.01, seed=1234)
 
+Posterior sampler for the model with no skewness and simultaneous (SEM) spatial errors.
+Pass it to [`sampling`](@ref) to draw from the posterior.
+
+# Arguments
+- `y`: T×K matrix of responses, without missing values.
+- `W`: K×K spatial weights with zero diagonal and spectral radius at most 1, normally row-standardized.
+- `feature`: T×K×p covariate array. Add a column of ones for an intercept.
+- `seed`: seeds the global random number generator. Use a different seed for each chain.
+
+The priors are `beta ~ N(0, nu2_beta * I)`, `sigma2 ~ InverseGamma(a_sigma2, b_sigma2)`,
+`tau2 ~ InverseGamma(a_tau2, b_tau2)`, and uniform on (0, 1) for `rhoT` and `rhoS`.
+"""
 struct ZeroDeltaSemPostSampler
     y::Array{Float64, 2}
     W::Array{Float64, 2}
@@ -14,8 +27,6 @@ struct ZeroDeltaSemPostSampler
     dim::Int
     y_flatten::Array{Float64, 1}
     feature_reshaped::Array{Float64, 2}
-    eigen_values_raw::Vector{Float64}
-    eigen_vector::Matrix{Float64}
 
     function ZeroDeltaSemPostSampler(
         y,
@@ -28,16 +39,13 @@ struct ZeroDeltaSemPostSampler
         b_tau2=0.01,
         seed=1234
     )
+        check_sampler_inputs(y, W, feature, :sem)
         Random.seed!(seed)
         T = size(y, 1)
         K = size(W, 1)
         dim = size(feature, 3)
-        y_flatten = vec(y)
         y_flatten = y'[:]
         feature_reshaped = reshape(permutedims(feature, [2, 1, 3]), T * K, dim)
-        eigen_decomp = eigen(Diagonal(sum(W, dims=2)[:]) - W)
-        eigen_values_raw = eigen_decomp.values
-        eigen_vector = eigen_decomp.vectors
 
         new(
             y,
@@ -52,9 +60,7 @@ struct ZeroDeltaSemPostSampler
             K,
             dim,
             y_flatten,
-            feature_reshaped,
-            eigen_values_raw,
-            eigen_vector
+            feature_reshaped
         )
     end
 end
@@ -131,11 +137,11 @@ function sigma2_sampler(sampler::ZeroDeltaSemPostSampler, theta, beta)
 end
 
 function tau2_sampler(sampler::ZeroDeltaSemPostSampler, theta, rhoT, rhoS)
-    theta_flatten = theta'[:]
-    Q = (I - rhoS * sampler.W)' * (I - rhoS * sampler.W)
-    D = create_D(sampler.T, rhoT)
+    # theta_flatten' * kron(D, Q) * theta_flatten with Q = B'B, without building the TK×TK matrix
+    Z = theta * (I - rhoS * sampler.W)'  # T×K
+    quad = dot(Z, create_D(sampler.T, rhoT) * Z)
     an = sampler.a_tau2 + sampler.K * sampler.T / 2
-    bn = sampler.b_tau2 + (theta_flatten' * (kron(D, Q) * theta_flatten)) / 2
+    bn = sampler.b_tau2 + quad / 2
     return rand(InverseGamma(an, bn))
 end
 
@@ -160,7 +166,7 @@ function rhoT_sampler(sampler::ZeroDeltaSemPostSampler, theta, tau2, rhoS)
     for t in 2:sampler.T
         theta_scaled = inv_Omega_s * theta[t-1, :]
         prec_rhoT += theta_scaled' * theta_scaled
-        mu_rhoT += theta[t, :]' * inv_Omega_s * theta_scaled
+        mu_rhoT += theta[t, :]' * inv_Omega_s' * theta_scaled
     end
     var_rhoT = 1 / prec_rhoT
     mu_rhoT /= prec_rhoT
@@ -179,26 +185,29 @@ end
 
 function sampling(
     sampler::ZeroDeltaSemPostSampler,
-    num_sample;
-    burn_in=0,
-    thinning=1,
-    rhoS_prop_scale=0.1,
-    theta_init::Union{Matrix{Float64}, Nothing}=nothing,
-    beta_init::Union{Vector{Float64}, Nothing}=nothing,
-    sigma2_init::Union{Float64, Nothing}=nothing,
-    rhoT_init::Union{Float64, Nothing}=nothing,
-    tau2_init::Union{Float64, Nothing}=nothing,
-    rhoS_init::Union{Float64, Nothing}=nothing,
+    num_sample::Int;
+    burn_in::Int=0,
+    thinning::Int=1,
+    rhoS_prop_scale::Real=0.1,
+    theta_init::Union{AbstractMatrix{<:Real}, Nothing}=nothing,
+    beta_init::Union{AbstractVector{<:Real}, Nothing}=nothing,
+    sigma2_init::Union{Real, Nothing}=nothing,
+    rhoT_init::Union{Real, Nothing}=nothing,
+    tau2_init::Union{Real, Nothing}=nothing,
+    rhoS_init::Union{Real, Nothing}=nothing,
+    progress::Bool=true
 )
+    check_mcmc_settings(num_sample, burn_in, thinning, rhoS_prop_scale)
+    # concentration of the Beta proposal
     rhoS_prop_scale = (1 - rhoS_prop_scale^2) / rhoS_prop_scale^2
     
     # Initialize variables
-    theta = isnothing(theta_init) ? zeros(sampler.T, sampler.K) : theta_init
-    beta = isnothing(beta_init) ? zeros(sampler.dim) : beta_init
-    sigma2 = isnothing(sigma2_init) ? 1.0 : sigma2_init
-    rhoT = isnothing(rhoT_init) ? 0.5 : rhoT_init
-    tau2 = isnothing(tau2_init) ? 1.0 : tau2_init
-    rhoS = isnothing(rhoS_init) ? 0.5 : rhoS_init
+    theta = isnothing(theta_init) ? zeros(sampler.T, sampler.K) : Matrix{Float64}(theta_init)
+    beta = isnothing(beta_init) ? zeros(sampler.dim) : Vector{Float64}(beta_init)
+    sigma2 = isnothing(sigma2_init) ? 1.0 : Float64(sigma2_init)
+    rhoT = isnothing(rhoT_init) ? 0.5 : Float64(rhoT_init)
+    tau2 = isnothing(tau2_init) ? 1.0 : Float64(tau2_init)
+    rhoS = isnothing(rhoS_init) ? 0.5 : Float64(rhoS_init)
     lp = -Inf
 
     # Arrays to store samples
@@ -210,7 +219,16 @@ function sampling(
     rhoS_samples = zeros(Float64, num_sample)
     lp_list = zeros(Float64, num_sample)
 
-    @showprogress for i in 1:(burn_in + num_sample)
+    for _ in 1:burn_in
+        theta_sampler!(theta, sampler, beta, sigma2, rhoT, tau2, rhoS)
+        beta = beta_sampler(sampler, theta, sigma2)
+        sigma2 = sigma2_sampler(sampler, theta, beta)
+        tau2 = tau2_sampler(sampler, theta, rhoT, rhoS)
+        rhoT = rhoT_sampler(sampler, theta, tau2, rhoS)
+        rhoS, lp = rhoS_sampler(sampler, theta, rhoT, tau2, rhoS, rhoS_prop_scale)
+    end
+
+    @showprogress enabled=progress for i in 1:num_sample
         for _ in 1:thinning
             theta_sampler!(theta, sampler, beta, sigma2, rhoT, tau2, rhoS)
             beta = beta_sampler(sampler, theta, sigma2)
@@ -219,16 +237,13 @@ function sampling(
             rhoT = rhoT_sampler(sampler, theta, tau2, rhoS)
             rhoS, lp = rhoS_sampler(sampler, theta, rhoT, tau2, rhoS, rhoS_prop_scale)
         end
-
-        if i > burn_in
-            theta_samples[i-burn_in, :, :] = theta
-            beta_samples[i-burn_in, :] = beta
-            sigma2_samples[i-burn_in] = sigma2
-            rhoT_samples[i-burn_in] = rhoT
-            tau2_samples[i-burn_in] = tau2
-            rhoS_samples[i-burn_in] = rhoS
-            lp_list[i-burn_in] = log_posterior(sampler, theta, beta, sigma2, rhoT, tau2, rhoS, lp)
-        end
+        theta_samples[i, :, :] = theta
+        beta_samples[i, :] = beta
+        sigma2_samples[i] = sigma2
+        rhoT_samples[i] = rhoT
+        tau2_samples[i] = tau2
+        rhoS_samples[i] = rhoS
+        lp_list[i] = log_posterior(sampler, theta, beta, sigma2, rhoT, tau2, rhoS, lp)
     end
 
     return Dict(
