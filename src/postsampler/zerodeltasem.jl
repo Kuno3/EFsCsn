@@ -131,11 +131,11 @@ function sigma2_sampler(sampler::ZeroDeltaSemPostSampler, theta, beta)
 end
 
 function tau2_sampler(sampler::ZeroDeltaSemPostSampler, theta, rhoT, rhoS)
-    theta_flatten = theta'[:]
-    Q = (I - rhoS * sampler.W)' * (I - rhoS * sampler.W)
-    D = create_D(sampler.T, rhoT)
+    # theta_flatten' * kron(D, Q) * theta_flatten with Q = B'B, without building the TK×TK matrix
+    Z = theta * (I - rhoS * sampler.W)'  # T×K
+    quad = dot(Z, create_D(sampler.T, rhoT) * Z)
     an = sampler.a_tau2 + sampler.K * sampler.T / 2
-    bn = sampler.b_tau2 + (theta_flatten' * (kron(D, Q) * theta_flatten)) / 2
+    bn = sampler.b_tau2 + quad / 2
     return rand(InverseGamma(an, bn))
 end
 
@@ -160,7 +160,7 @@ function rhoT_sampler(sampler::ZeroDeltaSemPostSampler, theta, tau2, rhoS)
     for t in 2:sampler.T
         theta_scaled = inv_Omega_s * theta[t-1, :]
         prec_rhoT += theta_scaled' * theta_scaled
-        mu_rhoT += theta[t, :]' * inv_Omega_s * theta_scaled
+        mu_rhoT += theta[t, :]' * inv_Omega_s' * theta_scaled
     end
     var_rhoT = 1 / prec_rhoT
     mu_rhoT /= prec_rhoT
@@ -210,7 +210,16 @@ function sampling(
     rhoS_samples = zeros(Float64, num_sample)
     lp_list = zeros(Float64, num_sample)
 
-    @showprogress for i in 1:(burn_in + num_sample)
+    for _ in 1:burn_in
+        theta_sampler!(theta, sampler, beta, sigma2, rhoT, tau2, rhoS)
+        beta = beta_sampler(sampler, theta, sigma2)
+        sigma2 = sigma2_sampler(sampler, theta, beta)
+        tau2 = tau2_sampler(sampler, theta, rhoT, rhoS)
+        rhoT = rhoT_sampler(sampler, theta, tau2, rhoS)
+        rhoS, lp = rhoS_sampler(sampler, theta, rhoT, tau2, rhoS, rhoS_prop_scale)
+    end
+
+    @showprogress for i in 1:num_sample
         for _ in 1:thinning
             theta_sampler!(theta, sampler, beta, sigma2, rhoT, tau2, rhoS)
             beta = beta_sampler(sampler, theta, sigma2)
@@ -219,16 +228,13 @@ function sampling(
             rhoT = rhoT_sampler(sampler, theta, tau2, rhoS)
             rhoS, lp = rhoS_sampler(sampler, theta, rhoT, tau2, rhoS, rhoS_prop_scale)
         end
-
-        if i > burn_in
-            theta_samples[i-burn_in, :, :] = theta
-            beta_samples[i-burn_in, :] = beta
-            sigma2_samples[i-burn_in] = sigma2
-            rhoT_samples[i-burn_in] = rhoT
-            tau2_samples[i-burn_in] = tau2
-            rhoS_samples[i-burn_in] = rhoS
-            lp_list[i-burn_in] = log_posterior(sampler, theta, beta, sigma2, rhoT, tau2, rhoS, lp)
-        end
+        theta_samples[i, :, :] = theta
+        beta_samples[i, :] = beta
+        sigma2_samples[i] = sigma2
+        rhoT_samples[i] = rhoT
+        tau2_samples[i] = tau2
+        rhoS_samples[i] = rhoS
+        lp_list[i] = log_posterior(sampler, theta, beta, sigma2, rhoT, tau2, rhoS, lp)
     end
 
     return Dict(

@@ -164,7 +164,7 @@ function rhoT_sampler(sampler::SpatialDeltaSemPostSampler, theta, alpha, delta, 
         mu_theta = Omega_s * Gamma * Delta * (alpha[t, :] .- b)
         theta_scaled = Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * inv_Omega_s * theta[t-1, :]
         prec_rhoT += theta_scaled' * theta_scaled
-        mu_rhoT += (theta[t, :] - mu_theta)' * inv_Omega_s * Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * theta_scaled
+        mu_rhoT += (theta[t, :] - mu_theta)' * inv_Omega_s' * Diagonal(1 ./ (gamma .* sqrt.(1 .- delta.^2))) * theta_scaled
     end
     var_rhoT = 1 / prec_rhoT
     mu_rhoT /= prec_rhoT
@@ -310,7 +310,19 @@ function sampling(
     nu2_delta_samples = zeros(Float64, num_sample)
     lp_list = zeros(Float64, num_sample)
 
-    @showprogress for i in 1:(burn_in + num_sample)
+    for _ in 1:burn_in
+        alpha_sampler!(alpha, sampler, theta, rhoT, delta, tau2, rhoS)
+        theta_sampler!(theta, sampler, alpha, beta, sigma2, rhoT, delta, tau2, rhoS)
+        beta = beta_sampler(sampler, theta, sigma2)
+        sigma2 = sigma2_sampler(sampler, theta, beta)
+        rhoT = rhoT_sampler(sampler, theta, alpha, delta, tau2, rhoS)
+        delta_sampler!(delta, sampler, theta, alpha, rhoT, tau2, rhoS, mu_delta, nu2_delta, delta_prop_scale)
+        tau2, lp = tau2_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, tau2_prop_scale)
+        rhoS, lp = rhoS_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, rhoS_prop_scale, lp)
+        mu_delta, nu2_delta = mu_and_nu2_delta_sampler(sampler, delta)
+    end
+
+    @showprogress for i in 1:num_sample
         for _ in 1:thinning
             alpha_sampler!(alpha, sampler, theta, rhoT, delta, tau2, rhoS)
             theta_sampler!(theta, sampler, alpha, beta, sigma2, rhoT, delta, tau2, rhoS)
@@ -322,20 +334,17 @@ function sampling(
             rhoS, lp = rhoS_sampler(sampler, theta, alpha, rhoT, delta, tau2, rhoS, rhoS_prop_scale, lp)
             mu_delta, nu2_delta = mu_and_nu2_delta_sampler(sampler, delta)
         end
-
-        if i > burn_in
-            alpha_samples[i-burn_in, :, :] = alpha
-            theta_samples[i-burn_in, :, :] = theta
-            beta_samples[i-burn_in, :] = beta
-            sigma2_samples[i-burn_in] = sigma2
-            rhoT_samples[i-burn_in] = rhoT
-            delta_samples[i-burn_in, :] = delta
-            tau2_samples[i-burn_in] = tau2
-            rhoS_samples[i-burn_in] = rhoS
-            mu_delta_samples[i-burn_in] = mu_delta
-            nu2_delta_samples[i-burn_in] = nu2_delta
-            lp_list[i-burn_in] = log_posterior(sampler, theta, alpha, beta, sigma2, rhoT, delta, tau2, rhoS, mu_delta, nu2_delta, lp)
-        end
+        alpha_samples[i, :, :] = alpha
+        theta_samples[i, :, :] = theta
+        beta_samples[i, :] = beta
+        sigma2_samples[i] = sigma2
+        rhoT_samples[i] = rhoT
+        delta_samples[i, :] = delta
+        tau2_samples[i] = tau2
+        rhoS_samples[i] = rhoS
+        mu_delta_samples[i] = mu_delta
+        nu2_delta_samples[i] = nu2_delta
+        lp_list[i] = log_posterior(sampler, theta, alpha, beta, sigma2, rhoT, delta, tau2, rhoS, mu_delta, nu2_delta, lp)
     end
 
     return Dict(
