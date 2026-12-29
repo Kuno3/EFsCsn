@@ -1,0 +1,29 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Prior sensitivity analysis (Phase 3): posterior mean $\pm$ posterior standard deviation
+           of mean $\lambda$ and mean skewness for the \textit{produc} dataset
+           (48 US states, $T=15$) under five hierarchical prior settings for $\kappa_0$.
+           Each chain is initialised from the reference posterior (warm start).}
+  \label{tab:prior_sensitivity_phase3}
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Mean $\lambda$} & \multicolumn{2}{c}{Mean Skewness} \\
+    \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+    $\kappa_0$ & Mean & Std & Mean & Std \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Temporal $\delta$ model}} \\[2pt]
+    $0.0001$ & $-4.258$ & $4.598$ & $-0.0396$ & $0.0382$ \\
+    $0.001$  & $-3.016$ & $2.097$ & $-0.0391$ & $0.0343$ \\
+    $0.01$   & $-3.085$ & $2.435$ & $-0.0394$ & $0.0383$ \\
+    $0.1$    & $-2.837$ & $1.752$ & $-0.0395$ & $0.0346$ \\
+    $1.0$    & $-4.802$ & $4.817$ & $-0.0421$ & $0.0320$ \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Spatial $\delta$ model}} \\[2pt]
+    $0.0001$ & $-3.759$ & $2.819$ & $-0.0815$ & $0.0451$ \\
+    $0.001$  & $-3.615$ & $2.928$ & $-0.0839$ & $0.0463$ \\
+    $0.01$   & $-3.943$ & $3.206$ & $-0.0854$ & $0.0462$ \\
+    $0.1$    & $-3.710$ & $3.168$ & $-0.0841$ & $0.0455$ \\
+    $1.0$    & $-3.555$ & $3.028$ & $-0.0794$ & $0.0472$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}

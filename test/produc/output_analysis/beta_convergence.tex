@@ -1,0 +1,31 @@
+\begin{table}[htbp]
+\centering
+\caption{Lag-1 autocorrelation, ESS, and $\hat{R}$ for $\boldsymbol{\beta}$ (intercept excluded)}
+\label{tab:beta_diagnostics_transposed}
+\small
+\begin{tabular}{l|l|rrrrrr}
+\hline\hline
+Model & Statistic & $\beta_{\mathrm{KP}}$ & $\beta_{\mathrm{KH}}$ & $\beta_{\mathrm{KW}}$ & $\beta_{\mathrm{KO}}$ & $\beta_{\mathrm{L}}$ & $\beta_{\mathrm{Unemp}}$ \\
+\hline
+\multirow{3}{*}{Normal}
+& ACF(1)    & 0.041 & 0.010 & -0.002 & 0.028 & 0.015 & 0.028 \\
+& ESS       & 3562 & 3965 & 4000 & 3638 & 3907 & 3552 \\
+& $\hat{R}$ & 0.9998 & 1.0001 & 0.9999 & 1.0000 & 0.9998 & 0.9998 \\
+\hline
+\multirow{3}{*}{FS-CSN}
+& ACF(1)    & 0.048 & 0.012 & 0.032 & 0.004 & 0.040 & 0.007 \\
+& ESS       & 3635 & 3993 & 3805 & 3963 & 3579 & 4000 \\
+& $\hat{R}$ & 0.9998 & 0.9998 & 0.9998 & 0.9998 & 0.9998 & 0.9998 \\
+\hline
+\multirow{3}{*}{TL}
+& ACF(1)    & 0.002 & -0.019 & 0.009 & -0.020 & -0.001 & -0.020 \\
+& ESS       & 3563 & 4000 & 3618 & 3974 & 4000 & 4000 \\
+& $\hat{R}$ & 1.0007 & 1.0001 & 1.0003 & 0.9998 & 1.0002 & 0.9998 \\
+\hline
+\multirow{3}{*}{SL}
+& ACF(1)    & 0.005 & -0.003 & -0.021 & -0.006 & 0.004 & -0.017 \\
+& ESS       & 3975 & 3934 & 4000 & 3945 & 4000 & 4000 \\
+& $\hat{R}$ & 0.9999 & 0.9998 & 0.9999 & 0.9998 & 0.9998 & 0.9998 \\
+\hline\hline
+\end{tabular}
+\end{table}

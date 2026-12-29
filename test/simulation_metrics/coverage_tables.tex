@@ -1,0 +1,95 @@
+\begin{table*}
+\centering
+\caption{Mean 90\% credible interval coverage in each case.}\label{tab:coverage}
+\begin{tabular}{cl|llll}
+\hline
+\multicolumn{1}{l}{Case} & Model
+  & $z_{1:T}$ & $\beta_1$ & $\beta_2$ & $\lambda$ \\ \hline
+\multirow{4}{*}{1}
+& Normal & 0.95 & 0.92 & 0.92 & --   \\
+& FS-CSN & 0.94 & 0.92 & 0.90 & 0.98 \\
+& TL     & 0.94 & 0.92 & 0.90 & 0.98 \\
+& SL     & 0.95 & 0.90 & 0.92 & 0.98 \\ \hline
+\multirow{4}{*}{2}
+& Normal & 0.93 & 0.88 & 0.86 & --   \\
+& FS-CSN & 0.91 & 0.86 & 0.86 & 0.90 \\
+& TL     & 0.91 & 0.88 & 0.86 & 0.97 \\
+& SL     & 0.91 & 0.84 & 0.82 & 0.97 \\ \hline
+\multirow{4}{*}{3}
+& Normal & 0.93 & 0.94 & 0.88 & --   \\
+& FS-CSN & 0.91 & 0.98 & 0.88 & 0.11 \\
+& TL     & 0.91 & 0.98 & 0.86 & 0.77 \\
+& SL     & 0.91 & 0.96 & 0.84 & 0.16 \\ \hline
+\multirow{4}{*}{4}
+& Normal & 0.93 & 0.88 & 0.86 & --   \\
+& FS-CSN & 0.92 & 0.90 & 0.86 & 0.13 \\
+& TL     & 0.92 & 0.90 & 0.86 & 0.18 \\
+& SL     & 0.91 & 0.90 & 0.84 & 0.83 \\ \hline
+\end{tabular}
+\end{table*}
+
+% ================================================================
+% Table 2: Mean 90% credible interval width
+% ================================================================
+\begin{table}[htbp]
+\centering
+\caption{%
+  Mean 90\% credible interval width averaged over 50 Monte Carlo replications.
+  Layout is identical to Table~\ref{tab:coverage}.
+  Dashes (---) denote parameters not estimated by the zero-$\delta$ post-sampler.
+}
+\label{tab:ciwidth}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccc}
+\toprule
+Simulator & Post-sampler
+  & $\theta$ & $\alpha$ & $\beta_1$ & $\beta_2$
+  & $\sigma$ & $\rho_T$ & $\lambda$ & $\tau$ & $\rho_S$ \\
+\midrule
+\multirow{4}{*}{Zero-$\delta$}
+  & Zero-$\delta$
+    & \textbf{0.51} & ---  & \textbf{0.06} & \textbf{0.26}
+    & \textbf{0.17} & \textbf{0.09} & \textbf{0.00} & \textbf{0.10} & \textbf{0.17} \\
+  & Fixed-$\delta$
+    & 0.51 & 1.86 & 0.06 & 0.26 & 0.17 & 0.09 & 1.55 & 0.10 & 0.17 \\
+  & Temporal-$\delta$
+    & 0.51 & 1.86 & 0.06 & 0.26 & 0.17 & 0.09 & 1.60 & 0.10 & 0.17 \\
+  & Spatial-$\delta$
+    & 0.51 & 1.86 & 0.06 & 0.26 & 0.17 & 0.09 & 1.60 & 0.10 & 0.17 \\
+\midrule
+\multirow{4}{*}{Fixed-$\delta$}
+  & Zero-$\delta$
+    & 0.50 & ---  & 0.06 & 0.26 & 0.16 & 0.09 & 0.00 & 0.10 & 0.17 \\
+  & Fixed-$\delta$
+    & \textbf{0.46} & \textbf{1.08} & \textbf{0.06} & \textbf{0.26}
+    & \textbf{0.14} & \textbf{0.08} & \textbf{1.05} & \textbf{0.10} & \textbf{0.16} \\
+  & Temporal-$\delta$
+    & 0.46 & 1.08 & 0.06 & 0.26 & 0.14 & 0.08 & 1.37 & 0.10 & 0.16 \\
+  & Spatial-$\delta$
+    & 0.46 & 1.08 & 0.06 & 0.26 & 0.14 & 0.08 & 1.34 & 0.10 & 0.16 \\
+\midrule
+\multirow{4}{*}{Temporal-$\delta$}
+  & Zero-$\delta$
+    & 0.50 & ---  & 0.06 & 0.26 & 0.16 & 0.09 & 0.00 & 0.10 & 0.17 \\
+  & Fixed-$\delta$
+    & 0.47 & 1.29 & 0.06 & 0.26 & 0.14 & 0.09 & 0.87 & 0.10 & 0.16 \\
+  & Temporal-$\delta$
+    & \textbf{0.44} & \textbf{1.29} & \textbf{0.06} & \textbf{0.25}
+    & \textbf{0.13} & \textbf{0.08} & \textbf{6.34} & \textbf{0.09} & \textbf{0.16} \\
+  & Spatial-$\delta$
+    & 0.47 & 1.29 & 0.06 & 0.26 & 0.14 & 0.09 & 1.40 & 0.10 & 0.16 \\
+\midrule
+\multirow{4}{*}{Spatial-$\delta$}
+  & Zero-$\delta$
+    & 0.50 & ---  & 0.06 & 0.26 & 0.16 & 0.09 & 0.00 & 0.10 & 0.17 \\
+  & Fixed-$\delta$
+    & 0.49 & 1.34 & 0.06 & 0.26 & 0.15 & 0.09 & 0.96 & 0.10 & 0.16 \\
+  & Temporal-$\delta$
+    & 0.49 & 1.34 & 0.06 & 0.27 & 0.15 & 0.09 & 1.47 & 0.10 & 0.16 \\
+  & Spatial-$\delta$
+    & \textbf{0.45} & \textbf{1.25} & \textbf{0.05} & \textbf{0.25}
+    & \textbf{0.13} & \textbf{0.08} & \textbf{5.66} & \textbf{0.09} & \textbf{0.15} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
