@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(joinpath(@__DIR__, ".."))
 using Random, JLD2, YAML, Plots, Printf, Statistics, LinearAlgebra, Distributions, ProgressMeter, CSV, DataFrames, MvNormalCDF
 using EFsCsn
 
@@ -501,4 +501,8 @@ function output_analysis_for_each_simulator(folder_parent)
     df = DataFrame(hcat(lmpl_list, flmpl_list, fes_list, frmse_list), :auto)
     rename!(df, names(df) .=> ["lmpl", "flmpl", "fes", "frmse"])
     CSV.write(joinpath(joinpath(folder_parent, "output_analysis"), "accuracy.csv"), df)
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    output_analysis()
 end

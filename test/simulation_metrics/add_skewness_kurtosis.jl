@@ -2,7 +2,7 @@
 # then print the median RMSE table. Columns that already exist are skipped, so delete a
 # column first to recompute it.
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(joinpath(@__DIR__, ".."))
 using JLD2, CSV, DataFrames, LinearAlgebra, Statistics, YAML, Printf
 include(joinpath(@__DIR__, "..", "functions_for_moments.jl"))
 

@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
+using Pkg; Pkg.activate(joinpath(@__DIR__, ".."))
 ENV["GKSwstype"] = "100"   # ヘッドレス環境でGRのGUI Windowを無効化
 using Random, Statistics, JLD2, YAML, CSV, DataFrames, Printf, Plots, LaTeXStrings
 gr()

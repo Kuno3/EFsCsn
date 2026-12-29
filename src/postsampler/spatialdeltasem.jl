@@ -1,6 +1,20 @@
-using LinearAlgebra, Distributions, Random, ProgressMeter
-import ..EFsCsn
+"""
+    SpatialDeltaSemPostSampler(y, W, feature; nu2_beta=100.0, a_sigma2=1.0, b_sigma2=0.01, a_tau2=1.0, b_tau2=0.01, seed=1234)
 
+Posterior sampler for the model with a skewness parameter `delta[k]` for each location and simultaneous (SEM) spatial errors.
+Pass it to [`sampling`](@ref) to draw from the posterior.
+
+# Arguments
+- `y`: T×K matrix of responses, without missing values.
+- `W`: K×K spatial weights with zero diagonal and spectral radius at most 1, normally row-standardized.
+- `feature`: T×K×p covariate array. Add a column of ones for an intercept.
+- `seed`: seeds the global random number generator. Use a different seed for each chain.
+
+The priors are `beta ~ N(0, nu2_beta * I)`, `sigma2 ~ InverseGamma(a_sigma2, b_sigma2)`,
+`tau2 ~ InverseGamma(a_tau2, b_tau2)`, and uniform on (0, 1) for `rhoT` and `rhoS`.
+With `lambda = delta / sqrt(1 - delta^2)`, the skewness prior is `lambda ~ N(mu_delta, nu2_delta)`,
+`mu_delta ~ N(0, nu2_delta / 0.01)`, `nu2_delta ~ InverseGamma(1, 0.01)`.
+"""
 struct SpatialDeltaSemPostSampler
     y::Array{Float64,2}
     W::Array{Float64,2}
@@ -15,8 +29,6 @@ struct SpatialDeltaSemPostSampler
     dim::Int
     y_flatten::Array{Float64,1}
     feature_reshaped::Array{Float64,2}
-    eigen_values_raw::Vector{Float64}
-    eigen_vector::Matrix{Float64}
 
     function SpatialDeltaSemPostSampler(
         y,
@@ -29,15 +41,13 @@ struct SpatialDeltaSemPostSampler
         b_tau2=0.01,
         seed=1234
     )
+        check_sampler_inputs(y, W, feature, :sem)
         Random.seed!(seed)
         T = size(y, 1)
         K = size(W, 1)
         dim = size(feature, 3)
         y_flatten = y'[:]
         feature_reshaped = reshape(permutedims(feature, [2, 1, 3]), T * K, dim)
-        eigen_decomp = eigen(Diagonal(sum(W, dims=2)[:]) - W)
-        eigen_values_raw = eigen_decomp.values
-        eigen_vector = eigen_decomp.vectors
 
         new(
             y,
@@ -52,9 +62,7 @@ struct SpatialDeltaSemPostSampler
             K,
             dim,
             y_flatten,
-            feature_reshaped,
-            eigen_values_raw,
-            eigen_vector
+            feature_reshaped
         )
     end
 end
@@ -270,32 +278,35 @@ function sampling(
     num_sample::Int;
     burn_in::Int=0,
     thinning::Int=1,
-    delta_prop_scale::Float64=0.1,
-    tau2_prop_scale::Float64=0.1,
-    rhoS_prop_scale::Float64=0.1,
-    theta_init::Union{Matrix{Float64}, Nothing}=nothing,
-    alpha_init::Union{Matrix{Float64}, Nothing}=nothing,
-    beta_init::Union{Vector{Float64}, Nothing}=nothing,
-    sigma2_init::Union{Float64, Nothing}=nothing,
-    rhoT_init::Union{Float64, Nothing}=nothing,
-    delta_init::Union{Vector{Float64}, Nothing}=nothing,
-    tau2_init::Union{Float64, Nothing}=nothing,
-    rhoS_init::Union{Float64, Nothing}=nothing,
-    mu_delta_init::Union{Float64, Nothing}=nothing,
-    nu2_delta_init::Union{Float64, Nothing}=nothing
+    delta_prop_scale::Real=0.1,
+    tau2_prop_scale::Real=0.1,
+    rhoS_prop_scale::Real=0.1,
+    theta_init::Union{AbstractMatrix{<:Real}, Nothing}=nothing,
+    alpha_init::Union{AbstractMatrix{<:Real}, Nothing}=nothing,
+    beta_init::Union{AbstractVector{<:Real}, Nothing}=nothing,
+    sigma2_init::Union{Real, Nothing}=nothing,
+    rhoT_init::Union{Real, Nothing}=nothing,
+    delta_init::Union{AbstractVector{<:Real}, Nothing}=nothing,
+    tau2_init::Union{Real, Nothing}=nothing,
+    rhoS_init::Union{Real, Nothing}=nothing,
+    mu_delta_init::Union{Real, Nothing}=nothing,
+    nu2_delta_init::Union{Real, Nothing}=nothing,
+    progress::Bool=true
 )
+    check_mcmc_settings(num_sample, burn_in, thinning, rhoS_prop_scale; delta_prop_scale, tau2_prop_scale)
+    # concentration of the Beta proposal
     rhoS_prop_scale = (1 - rhoS_prop_scale^2) / rhoS_prop_scale^2
     
-    theta = isnothing(theta_init) ? zeros(sampler.T, sampler.K) : theta_init
-    alpha = isnothing(alpha_init) ? zeros(sampler.T, sampler.K) : alpha_init
-    beta = isnothing(beta_init) ? zeros(sampler.dim) : beta_init
-    sigma2 = isnothing(sigma2_init) ? 1.0 : sigma2_init
-    rhoT = isnothing(rhoT_init) ? 0.5 : rhoT_init
-    delta = isnothing(delta_init) ? zeros(sampler.K) : delta_init
-    tau2 = isnothing(tau2_init) ? 1.0 : tau2_init
-    rhoS = isnothing(rhoS_init) ? 0.5 : rhoS_init
-    mu_delta = isnothing(mu_delta_init) ? 0.0 : mu_delta_init
-    nu2_delta = isnothing(nu2_delta_init) ? 1.0 : nu2_delta_init
+    theta = isnothing(theta_init) ? zeros(sampler.T, sampler.K) : Matrix{Float64}(theta_init)
+    alpha = isnothing(alpha_init) ? zeros(sampler.T, sampler.K) : Matrix{Float64}(alpha_init)
+    beta = isnothing(beta_init) ? zeros(sampler.dim) : Vector{Float64}(beta_init)
+    sigma2 = isnothing(sigma2_init) ? 1.0 : Float64(sigma2_init)
+    rhoT = isnothing(rhoT_init) ? 0.5 : Float64(rhoT_init)
+    delta = isnothing(delta_init) ? zeros(sampler.K) : Vector{Float64}(delta_init)
+    tau2 = isnothing(tau2_init) ? 1.0 : Float64(tau2_init)
+    rhoS = isnothing(rhoS_init) ? 0.5 : Float64(rhoS_init)
+    mu_delta = isnothing(mu_delta_init) ? 0.0 : Float64(mu_delta_init)
+    nu2_delta = isnothing(nu2_delta_init) ? 1.0 : Float64(nu2_delta_init)
     lp = -Inf
 
     alpha_samples = zeros(Float64, (num_sample, sampler.T, sampler.K))
@@ -322,7 +333,7 @@ function sampling(
         mu_delta, nu2_delta = mu_and_nu2_delta_sampler(sampler, delta)
     end
 
-    @showprogress for i in 1:num_sample
+    @showprogress enabled=progress for i in 1:num_sample
         for _ in 1:thinning
             alpha_sampler!(alpha, sampler, theta, rhoT, delta, tau2, rhoS)
             theta_sampler!(theta, sampler, alpha, beta, sigma2, rhoT, delta, tau2, rhoS)

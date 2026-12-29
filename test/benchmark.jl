@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, ".."))
+Pkg.activate(@__DIR__)
 using Random, Statistics, JLD2, YAML, CSV, DataFrames, Printf
 using EFsCsn
 include(joinpath(@__DIR__, "functions_for_test.jl"))

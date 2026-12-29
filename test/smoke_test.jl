@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(joinpath(@__DIR__, ".."))
+using Pkg; Pkg.activate(@__DIR__)
 using Distributions, LinearAlgebra, Statistics, Random, JLD2, CSV, DataFrames, YAML
 using EFsCsn
 include(joinpath(@__DIR__, "functions_for_test.jl"))

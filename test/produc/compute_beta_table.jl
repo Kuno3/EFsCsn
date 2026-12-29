@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
+using Pkg; Pkg.activate(joinpath(@__DIR__, ".."))
 using JLD2, Statistics, LinearAlgebra, Printf
 
 const OUTBASE = joinpath(@__DIR__, "output_multichain_thinned2")

@@ -4,6 +4,7 @@ T_future: 2
 feature_dim: 7
 num_sample: 4000
 burn_in: 0
+cold_start_burn_in: 100000
 threshold: 0.3
 ZeroDelta:
   thinning: 300

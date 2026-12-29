@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(joinpath(@__DIR__, ".."))
 using Random, JLD2, YAML, Plots, Printf, Statistics, LinearAlgebra, Distributions, ProgressMeter, CSV, DataFrames, MvNormalCDF
 using EFsCsn
 include(joinpath(@__DIR__, "..", "functions_for_output_analysis.jl"))
@@ -68,4 +68,8 @@ end
 function output_analysis()
     folder_parent = @__DIR__
     output_analysis_for_each_simulator(folder_parent)
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    output_analysis()
 end

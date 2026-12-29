@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", "..", ".."))
+Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using JLD2, CSV, DataFrames, LinearAlgebra, Statistics, YAML, Plots
 
 include(joinpath(@__DIR__, "..", "..", "functions_for_moments.jl"))

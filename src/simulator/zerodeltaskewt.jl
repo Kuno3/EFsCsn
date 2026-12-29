@@ -1,3 +1,4 @@
+# Work in progress: not functional yet and not loaded by EFsCsn.jl.
 using Random, Distributions, LinearAlgebra
 
 struct ZeroDeltaSemSimulator

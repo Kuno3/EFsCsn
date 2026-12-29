@@ -1,5 +1,5 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(joinpath(@__DIR__, ".."))
 using JLD2, CSV, DataFrames, Statistics, YAML, Printf
 
 function load_yaml(file_path::String)

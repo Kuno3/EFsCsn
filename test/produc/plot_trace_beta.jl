@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
+using Pkg; Pkg.activate(joinpath(@__DIR__, ".."))
 ENV["GKSwstype"] = "100"
 using JLD2, Plots, LaTeXStrings, Statistics
 gr()

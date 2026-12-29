@@ -1,11 +1,12 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(joinpath(@__DIR__, ".."))
 using JLD2, Random, Plots, YAML, CSV, DataFrames
 using EFsCsn
 include(joinpath(@__DIR__, "..", "functions_for_test.jl"))
 
 
-function test()
+# Replications that already have an output folder are skipped; delete the folder to rerun one.
+function test(patterns=1:50)
     folder = joinpath(@__DIR__, "output")
     setting = load_yaml(joinpath(@__DIR__, "setting.yaml"))
 
@@ -22,7 +23,11 @@ function test()
     tau2 = 1.0
     rhoS = 0.5
 
-    for i in 51:60
+    for i in patterns
+        if ispath(joinpath(folder, "$i"))
+            println("pattern $i already exists, skipping")
+            continue
+        end
         println("start pattern $i")
         Random.seed!(i)
 
@@ -84,4 +89,9 @@ function test()
             joinpath(folder, "$(pattern)/spatialdeltapostsampler/"),
         )
     end
+end
+
+# usage: julia test.jl [first last]
+if abspath(PROGRAM_FILE) == @__FILE__
+    isempty(ARGS) ? test() : test(parse(Int, ARGS[1]):parse(Int, ARGS[end]))
 end

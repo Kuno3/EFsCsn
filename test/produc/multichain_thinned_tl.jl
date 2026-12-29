@@ -1,4 +1,4 @@
-using Pkg; Pkg.activate(joinpath(@__DIR__, "..", ".."))
+using Pkg; Pkg.activate(joinpath(@__DIR__, ".."))
 ENV["GKSwstype"] = "100"
 using Random, Statistics, LinearAlgebra, JLD2, YAML, CSV, DataFrames, Printf
 using EFsCsn

@@ -74,19 +74,19 @@ function lagged_dict_arrays(dict::Dict{String, Array{Float64}}, lag::Int, num_sa
             # 1次元配列の場合
             lagged_array = array[1:lag:end]
             if size(lagged_array, 1) > num_sample
-                lagged_array = array[1:num_sample]
+                lagged_array = lagged_array[1:num_sample]
             end
         elseif ndims(array) == 2
             # 2次元配列の場合
             lagged_array = array[1:lag:end, :]
             if size(lagged_array, 1) > num_sample
-                lagged_array = array[1:num_sample, :]
+                lagged_array = lagged_array[1:num_sample, :]
             end
         elseif ndims(array) == 3
             # 3次元配列の場合
             lagged_array = array[1:lag:end, :, :]
             if size(lagged_array, 1) > num_sample
-                lagged_array = array[1:num_sample, :, :]
+                lagged_array = lagged_array[1:num_sample, :, :]
             end
         else
             # 予期しない次元数の場合、エラーを投げます。

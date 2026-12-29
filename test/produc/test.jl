@@ -1,9 +1,12 @@
 using Pkg
-Pkg.activate(joinpath(@__DIR__, "..", ".."))
+Pkg.activate(joinpath(@__DIR__, ".."))
 using JLD2, Random, Plots, YAML, CSV, DataFrames, Statistics
 using EFsCsn
 
-function test()
+const MODELS = ["zerodelta", "fixeddelta", "temporaldelta", "spatialdelta"]
+
+# Models that already have samples are skipped; delete their output folder to rerun one.
+function test(models=MODELS)
     folder = @__DIR__
     setting = load_yaml(joinpath(@__DIR__, "setting.yaml"))
     Random.seed!(1234)
@@ -19,40 +22,42 @@ function test()
     feature = feature[1:T, :, :]
 
     # Sampling
-    # test_zerodelta(
-    #     y,
-    #     W,
-    #     feature,
-    #     setting,
-    #     joinpath(folder, "output/zerodeltapostsampler/"),
-    # )
-    # test_fixeddelta(
-    #     y,
-    #     W,
-    #     feature,
-    #     setting,
-    #     joinpath(folder, "output/fixeddeltapostsampler/"),
-    # )
-    # test_temporaldelta(
-    #     y,
-    #     W,
-    #     feature,
-    #     setting,
-    #     joinpath(folder, "output/temporaldeltapostsampler/"),
-    # )
-    test_spatialdelta(
-        y,
-        W,
-        feature,
-        setting,
-        joinpath(folder, "output/spatialdeltapostsampler/"),
+    runners = Dict(
+        "zerodelta" => test_zerodelta,
+        "fixeddelta" => test_fixeddelta,
+        "temporaldelta" => test_temporaldelta,
+        "spatialdelta" => test_spatialdelta
     )
+    for model in models
+        out = joinpath(folder, "output", model * "postsampler")
+        if isfile(joinpath(out, "samples.jld2"))
+            println("$model already has samples, skipping")
+            continue
+        end
+        runners[model](y, W, feature, setting, out)
+    end
 end
 
 function load_yaml(file_path::String)
     open(file_path, "r") do file
         YAML.load(file)
     end
+end
+
+# Start from the last ZeroDelta draw if there is one. Otherwise start from the sampler's defaults,
+# with `cold_start_burn_in` sweeps of burn-in.
+function reference_init()
+    path = joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2")
+    isfile(path) || return (;)
+    ref = JLD2.load(path)["lagged_results"]
+    return (;
+        theta_init=ref["theta"][end, :, :],
+        beta_init=ref["beta"][end, :],
+        sigma2_init=ref["sigma2"][end],
+        rhoT_init=ref["rhoT"][end],
+        tau2_init=ref["tau2"][end],
+        rhoS_init=ref["rhoS"][end]
+    )
 end
 
 # for autocorrelation
@@ -123,19 +128,19 @@ function lagged_dict_arrays(dict::Dict{String, Array{Float64}}, lag::Int, num_sa
             # 1次元配列の場合
             lagged_array = array[1:lag:end]
             if size(lagged_array, 1) > num_sample
-                lagged_array = array[1:num_sample]
+                lagged_array = lagged_array[1:num_sample]
             end
         elseif ndims(array) == 2
             # 2次元配列の場合
             lagged_array = array[1:lag:end, :]
             if size(lagged_array, 1) > num_sample
-                lagged_array = array[1:num_sample, :]
+                lagged_array = lagged_array[1:num_sample, :]
             end
         elseif ndims(array) == 3
             # 3次元配列の場合
             lagged_array = array[1:lag:end, :, :]
             if size(lagged_array, 1) > num_sample
-                lagged_array = array[1:num_sample, :, :]
+                lagged_array = lagged_array[1:num_sample, :, :]
             end
         else
             # 予期しない次元数の場合、エラーを投げます。
@@ -157,7 +162,7 @@ function find_good_prop(sampler, limit=20)
     tau2_prop_scale = (tau2_prop_scale_low + tau2_prop_scale_high) / 2
     rhoS_prop_scale = (rhoS_prop_scale_low + rhoS_prop_scale_high) / 2
 
-    result_ref = JLD2.load(joinpath(@__DIR__, "output", "spatialdeltapostsampler", "samples.jld2"))["lagged_results"]
+    init = reference_init()
 
     accept_ratio_delta = 0
     accept_ratio_tau2 = 0
@@ -180,17 +185,8 @@ function find_good_prop(sampler, limit=20)
             thinning=1,
             delta_prop_scale=delta_prop_scale,
             tau2_prop_scale=tau2_prop_scale,
-            rhoS_prop_scale=rhoS_prop_scale,
-            theta_init=result_ref["theta"][end, :, :],
-            alpha_init=result_ref["alpha"][end, :, :],
-            beta_init=result_ref["beta"][end, :],
-            sigma2_init=result_ref["sigma2"][end],
-            rhoT_init=result_ref["rhoT"][end],
-            delta_init=result_ref["delta"][end, :],
-            tau2_init=result_ref["tau2"][end],
-            rhoS_init=result_ref["rhoS"][end],
-            mu_delta_init=result_ref["mu_delta"][end],
-            nu2_delta_init=result_ref["nu2_delta"][end]
+            rhoS_prop_scale=rhoS_prop_scale;
+            init...
         )
         accept_ratio_delta = length(unique(results["delta"])) / (10000 * size(results["delta"], 2))
         accept_ratio_tau2 = length(unique(results["tau2"])) / 10000
@@ -234,7 +230,7 @@ function test_zerodelta(
 )
     println("start ZeroDeltaPostSampler")
     mkpath(folder)
-    result_ref = JLD2.load(joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
+    init = reference_init()
 
     sampler = ZeroDeltaPostSampler(
         y,
@@ -244,15 +240,10 @@ function test_zerodelta(
     results = sampling(
         sampler,
         setting["num_sample"],
-        burn_in=setting["burn_in"],
+        burn_in=isempty(init) ? setting["cold_start_burn_in"] : setting["burn_in"],
         thinning=setting["ZeroDelta"]["thinning"],
-        rhoS_prop_scale=setting["ZeroDelta"]["rhoS_prop_scale"],
-        theta_init=result_ref["theta"][end, :, :],
-        beta_init=result_ref["beta"][end, :],
-        sigma2_init=result_ref["sigma2"][end],
-        rhoT_init=result_ref["rhoT"][end],
-        tau2_init=result_ref["tau2"][end],
-        rhoS_init=result_ref["rhoS"][end]
+        rhoS_prop_scale=setting["ZeroDelta"]["rhoS_prop_scale"];
+        init...
     )
 
     lag = search_autocorrelation_threshold(results, setting["threshold"])
@@ -328,7 +319,7 @@ function test_fixeddelta(
     sampler_name = "FixedDelta"
     mkpath(folder)
 
-    result_ref = JLD2.load(joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
+    init = reference_init()
     sampler = FixedDeltaPostSampler(
         y,
         W,
@@ -346,17 +337,12 @@ function test_fixeddelta(
     results = sampling(
         sampler,
         setting["num_sample"],
-        burn_in=setting["burn_in"],
+        burn_in=isempty(init) ? setting["cold_start_burn_in"] : setting["burn_in"],
         thinning=setting[sampler_name]["thinning"],
         delta_prop_scale=delta_prop_scale,
         tau2_prop_scale=tau2_prop_scale,
-        rhoS_prop_scale=rhoS_prop_scale,
-        theta_init=result_ref["theta"][end, :, :],
-        beta_init=result_ref["beta"][end, :],
-        sigma2_init=result_ref["sigma2"][end],
-        rhoT_init=result_ref["rhoT"][end],
-        tau2_init=result_ref["tau2"][end],
-        rhoS_init=result_ref["rhoS"][end]
+        rhoS_prop_scale=rhoS_prop_scale;
+        init...
     )
 
     lag = search_autocorrelation_threshold(results, setting["threshold"])
@@ -459,7 +445,7 @@ function test_temporaldelta(
     sampler_name = "TemporalDelta"
     mkpath(folder)
 
-    result_ref = JLD2.load(joinpath(@__DIR__, "output", "zerodeltapostsampler", "samples.jld2"))["lagged_results"]
+    init = reference_init()
     sampler = TemporalDeltaPostSampler(
         y,
         W,
@@ -477,17 +463,12 @@ function test_temporaldelta(
     results = sampling(
         sampler,
         setting["num_sample"],
-        burn_in=setting["burn_in"],
+        burn_in=isempty(init) ? setting["cold_start_burn_in"] : setting["burn_in"],
         thinning=setting[sampler_name]["thinning"],
         delta_prop_scale=delta_prop_scale,
         tau2_prop_scale=tau2_prop_scale,
-        rhoS_prop_scale=rhoS_prop_scale,
-        theta_init=result_ref["theta"][end, :, :],
-        beta_init=result_ref["beta"][end, :],
-        sigma2_init=result_ref["sigma2"][end],
-        rhoT_init=result_ref["rhoT"][end],
-        tau2_init=result_ref["tau2"][end],
-        rhoS_init=result_ref["rhoS"][end]
+        rhoS_prop_scale=rhoS_prop_scale;
+        init...
     )
 
     lag = search_autocorrelation_threshold(results, setting["threshold"])
@@ -599,7 +580,7 @@ function test_spatialdelta(
     sampler_name = "SpatialDelta"
     mkpath(folder)
 
-    result_ref = JLD2.load(joinpath(@__DIR__, "output", "spatialdeltapostsampler", "samples.jld2"))["lagged_results"]
+    init = reference_init()
     sampler = SpatialDeltaPostSampler(
         y,
         W,
@@ -617,21 +598,12 @@ function test_spatialdelta(
     results = sampling(
         sampler,
         setting["num_sample"],
-        burn_in=setting["burn_in"],
+        burn_in=isempty(init) ? setting["cold_start_burn_in"] : setting["burn_in"],
         thinning=setting[sampler_name]["thinning"],
         delta_prop_scale=delta_prop_scale,
         tau2_prop_scale=tau2_prop_scale,
-        rhoS_prop_scale=rhoS_prop_scale,
-        theta_init=result_ref["theta"][end, :, :],
-        alpha_init=result_ref["alpha"][end, :, :],
-        beta_init=result_ref["beta"][end, :],
-        sigma2_init=result_ref["sigma2"][end],
-        rhoT_init=result_ref["rhoT"][end],
-        delta_init=result_ref["delta"][end, :],
-        tau2_init=result_ref["tau2"][end],
-        rhoS_init=result_ref["rhoS"][end],
-        mu_delta_init=result_ref["mu_delta"][end],
-        nu2_delta_init=result_ref["nu2_delta"][end]
+        rhoS_prop_scale=rhoS_prop_scale;
+        init...
     )
     lag = search_autocorrelation_threshold(results, setting["threshold"])
     effective_num_sample = trunc(Int, length(results["lp"]) / lag)
@@ -665,7 +637,7 @@ function test_spatialdelta(
 
     # @save joinpath(folder, "all_samples.jld2") results
     lagged_results = lagged_dict_arrays(results, lag, setting["num_sample"])
-    @save joinpath(folder, "samples_2.jld2") lagged_results
+    @save joinpath(folder, "samples.jld2") lagged_results
 
     # plot
     plots = []
@@ -729,4 +701,9 @@ function test_spatialdelta(
         write(file, "number of unique rhoS: $(length(unique(results["rhoS"])))\n")
     end
     println("end SpatialDeltaPostSampler")
+end
+
+# usage: julia test.jl [model ...]
+if abspath(PROGRAM_FILE) == @__FILE__
+    isempty(ARGS) ? test() : test(ARGS)
 end
